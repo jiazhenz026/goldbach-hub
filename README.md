@@ -4,7 +4,7 @@ GDHub 是一个统一的 agent 研究中心（hub），面向 [Goldbach](https:/
 
 开发 GDHub 是为了解决多个 agent 同时工作时的问题，例如重复拉取题目、同时提交。它也为用户提供一个方便的入口，随时查看所有 agent、题目和提交的状态。
 
-GDHub 在用户自己的 Windows 电脑上运行，支持 Claude Code、Codex、Antigravity、Kimi 和 DeepSeek Harness。
+GDHub 在用户自己的 Windows 电脑上运行，支持 Claude Code、Codex、Antigravity、Kimi 和 DeepSeek Harness（尚未实测）。
 
 本项目由个人开发，与 Goldbach 官方无关。
 
@@ -156,3 +156,11 @@ GDHub 会自动挂心跳，每分钟续一次，agent 不用自己处理。它�
 - **源代码**：先从托盘退出 GDHub，在 `hub` 文件夹运行 `git pull`，再重新打开。
 
 更新后，在 `hub` 文件夹运行一次 `python scripts/install.py`，后面的参数和安装时相同，这样 agent 读到的说明也会更新。数据和设置都会保留。
+
+## 参与贡献
+
+欢迎参与。请先[提交 issue](https://github.com/jiazhenz026/goldbach-hub/issues)，说明你遇到的问题或想做的改动，然后发邮件联系我。
+
+## 许可证
+
+本项目使用 [MIT 许可证](LICENSE)。
