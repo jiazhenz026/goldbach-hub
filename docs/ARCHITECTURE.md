@@ -452,8 +452,7 @@ flowchart LR
 | `SKILL.md` | 生命周期、诊断方式、常用命令、几条硬规则，控制在一页内 | 一开始就读 |
 | `commands.md` | 每条命令的完整参数、示例输出、退出码 | 需要时 |
 | `guards.md` | 静态守卫清单、常见被拒原因和改法 | 写证明或被拒时 |
-| `tactics.md` | 各自积累的抢题经验，不随仓库发布，可以没有 | 抢题时 |
-| `long.md` | 攻关的计划、记录和交接写法 | 攻关时 |
+| 其他 .md | 用户自己加的做题方法，不进仓库，安装时一起复制 | 抢题或攻关时 |
 
 - 原来的四份规则和 `agent-brief.md` 已合并进来。`notes/*-snipe-rules.md` 只保留各台特有的内容。
 - 装到各客户端的是副本，改完 `hub/skill/` 要在 `hub/` 下重跑 `python scripts/install.py cli claude codex antigravity`。

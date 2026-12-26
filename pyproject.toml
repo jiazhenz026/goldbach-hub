@@ -2,6 +2,8 @@
 name = "goldbach-hub"
 description = "Local hub that lets several AI agents share one machine and one Goldbach account"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dynamic = ["version"]
 dependencies = []  # the hub and the command line use the standard library only
 
