@@ -45,3 +45,50 @@ GDHub 会自动挂心跳，每分钟续一次，agent 不用自己处理。它�
 <img src="docs/images/phone.png" width="300" alt="手机页面">
 
 （截图使用演示数据。）
+
+## 安装和第一次登录
+
+需要 Windows 10 或 11，并预留约 20 GB 磁盘空间。编译 Mathlib 相关的题很占内存，建议 32 GB 以上。
+
+### 方式一：下载安装包
+
+1. 从 [Releases](https://github.com/jiazhenz026/goldbach-hub/releases/latest) 下载 `GoldbachHub-Setup-<版本>.exe` 并运行。安装包没有签名，如果 Windows 弹出提示，点“更多信息”，再点“仍要运行”。
+2. 选一个项目文件夹，GDHub 会装在其中的 `hub` 文件夹。
+3. 安装包只包含 GDHub。Python、Lean、Mathlib 等环境可以让 AI 补齐：把下面的提示词发给它，已经装好的部分会自动跳过。
+
+### 方式二：从源代码安装
+
+把这段提示词发给能运行命令的 AI，例如 Claude Code 或 Codex：
+
+```text
+请在这台 Windows 电脑上安装 GDHub（https://github.com/jiazhenz026/goldbach-hub）和它需要的环境。
+
+项目文件夹：如果已经用安装包装过 GDHub，就用 hub 文件夹的上一级；否则用 %USERPROFILE%\goldbach。
+每一步先检查，已经有的跳过，不要覆盖已有的文件和设置。
+
+1. 软件：Python 3.11 以上（不要用微软商店版，python 命令要能直接运行）、Git、GitHub CLI、elan。
+   缺的用 winget 安装：Python.Python.3.14、Git.Git、GitHub.cli、Lean.Elan。
+2. 在项目文件夹里准备三个文件夹，名字必须一致：
+   - hub：git clone https://github.com/jiazhenz026/goldbach-hub hub
+   - goldbach-proofs-cli：git clone https://github.com/Goldbach-Proofs/goldbach-proofs-cli
+   - goldbach-work：git clone --filter=blob:none https://github.com/CGandGameEngineLearner/goldbach-proofs goldbach-work
+3. 官方命令行：python -m pip install ./goldbach-proofs-cli，确认 goldbach-cli --version 能运行。
+4. Lean 和 Mathlib：在 goldbach-work/lean 里运行 lake exe cache get。要下载几 GB，请在后台运行并等它完成。不要运行 lake build。
+5. 只有从源代码安装时才需要：在 hub 里运行 python -m venv .venv，再运行 .venv\Scripts\pip install -r requirements.txt。
+6. 安装 gbhub 命令：在 hub 里运行 python scripts/install.py cli，后面加上我在用的客户端，可选 claude、codex、antigravity。不确定就先问我。
+   然后确认 %USERPROFILE%\.local\bin 在用户的 PATH 里。
+7. 打开 GDHub：安装包装的从开始菜单打开，源代码装的双击 hub\GDHub.vbs。再运行 gbhub --help，确认命令可用。
+
+不要替我登录任何账号，也不要打开自动上传。完成后告诉我装了什么，哪一步没有成功。
+```
+
+### 第一次登录
+
+第一次打开会停在“账号”页：
+
+1. **所需软件**：如果还缺东西，这里会列出来。补齐后点“重新检查”。
+2. **GitHub**：点“登录”，页面会显示一个验证码。打开 GitHub，输入验证码并同意。
+3. **Goldbach 平台**：点“授权”，按同样的方法完成。
+4. **接入 agent**：在右边填好名字、客户端和要接的研究台，点“复制提示词”，发给 agent。
+
+自动上传默认关闭，证明只会留在队列里。准备好后点顶栏的“开启提交”，GDHub 就会用你的账号自动上传队列里的证明，不再逐条询问。
