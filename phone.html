@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Goldbach</title>
+<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#14171c" media="(prefers-color-scheme:dark)">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--dim:#5f6979;--line:#e3e6eb;--acc:#2563c9;--good:#157a45;--bad:#b3322b;--warn:#93600a;--hl:#eaf1fd}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2127;--fg:#e5e8ed;--dim:#98a2b3;--line:#2e343d;--acc:#7eaaf5;--good:#5cc98e;--bad:#f08a83;--warn:#e0b15a;--hl:#22304a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:14px 16px 6px}.stats b{display:block;font-size:20px;line-height:1.25;font-variant-numeric:tabular-nums}.stats span,.dim{color:var(--dim);font-size:13px}
+#warn{margin:8px 16px 0;padding:10px 12px;border-radius:10px;background:var(--hl);color:var(--warn);font-size:14px}#warn:empty{display:none}
+h2{font-size:15px;margin:18px 16px 8px}h2 span{font-weight:400;color:var(--dim);margin-left:6px}
+ul{list-style:none;margin:0 12px;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}li{padding:11px 14px;border-top:1px solid var(--line)}li:first-child{border-top:0}li.ours{background:var(--hl)}
+.r{display:flex;gap:10px;align-items:baseline}.r>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.n{font-variant-numeric:tabular-nums;white-space:nowrap}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.sub{color:var(--dim);font-size:13px;margin-top:2px;overflow-wrap:anywhere}.empty{color:var(--dim);text-align:center}
+.tag{display:inline-block;font-size:12px;line-height:1.5;color:var(--acc);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:6px}.bar{height:6px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.bar.full i{background:var(--bad)}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px}button.on{color:var(--acc);border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc)}
+#sf{position:fixed;inset:auto 0 calc(57px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:8px}#sf div{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto}#sf div button{white-space:nowrap}#sf textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0;resize:none}
+nav{position:fixed;inset:auto 0 0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;border:0;background:none;border-radius:0;min-height:56px;padding:0;color:var(--dim);font-size:15px}nav button[aria-selected=true]{color:var(--acc);font-weight:600}
+</style></head><body>
+<div class="stats"><div><b id="p">–</b><span>总分</span></div><div><b id="g">–</b><span>启动后</span></div><div><b id="i">–</b><span>影响分</span></div><div><b id="k">–</b><span>排名</span></div></div>
+<div id="warn" role="status"></div><main></main><nav role="tablist"></nav>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');let S=null,tab='我们',skew=0,said='';
+let draft='',seen=0,composing=0;const TABS=['我们','聊天','新题','对手','系统'],now=()=>Date.now()/1000-skew,num=x=>Math.round(x||0).toLocaleString('zh-CN');
+const W={queued:'排队中',armed:'等合并',uploading:'上传中',uncertain:'核对中',uploaded:'核验中',running:'核验中',accepted:'通过',rejected:'被拒',superseded:'被抢先',closed:'题已关闭',failed:'上传失败',cancelled:'已取消'},C={accepted:'good',rejected:'bad',failed:'bad',superseded:'warn'};
+const dur=s=>{s=Math.max(0,s|0);return s<60?s+' 秒':s<7200?(s/60|0)+' 分钟':s<172800?(s/3600|0)+' 小时':(s/86400|0)+' 天'},t=x=>`<span data-t="${x}">${dur(now()-x)}前</span>`;
+const st=s=>`<span class="n ${C[s]||'dim'}">${W[s]||esc(s)}</span>`,short=(x,d)=>esc(d&&x.startsWith('L-'+d+'-')?x.slice(d.length+3):x.replace(/^L-/,'')),id=(x,d)=>(d?`<span class=tag>${esc(d)}</span>`:'')+short(x,d),lv=x=>x.rarity?`${esc(x.rarity)}${x.power?' '+x.power:''}，`:'';
+const sec=(h,n,rows,e)=>`<h2>${h}<span>${n}</span></h2><ul>${rows.join('')||`<li class=empty>${e}</li>`}</ul>`;
+const li=(a,b,c,o)=>`<li class="${o?'ours':''}"><div class=r><div>${a}</div>${b}</div>${c?`<div class=sub>${c}</div>`:''}</li>`;
+const sub=(x,f)=>li(id(x.task_id,x.desk),st(f?x.state:'uploaded'),`${x.ours?'我们':esc(x.handle)}，${t(f?x.finished_at:x.created_at)}${f&&x.state=='accepted'?'，'+num(x.points)+' 分':''}`,x.ours||x.watched);
+const act=(a,i,l)=>`<button data-a="${a}" data-i="${i}">${l}</button>`,sw=(k,l)=>li(l,`<button data-s="${k}" class="${S.settings[k]?'on':''}" aria-pressed="${!!S.settings[k]}">${S.settings[k]?'开':'关'}</button>`);
+const quota=()=>{const Q=S.settings.quota,R=Math.min(S.settings.reserve,Q);return sec('提交限额',`每台每小时 ${Q} 次`,[...S.quota.map(x=>{const l=Math.max(0,Q-x.used),n=Math.max(0,l-R);return li(esc(x.desk),`<span class="n ${l?'':'bad'}">已交 ${x.used}/${Q}</span>`,(l?`还能交 ${l} 次，其中普通题 ${n} 次`:`已满，约 ${dur(x.next)}后空出一个`)+`<div class="bar ${l?'':'full'}"><i style="width:${Math.min(100,x.used/Q*100)}%"></i></div>`)}),li('其他研究台',`<span class="n dim">已交 0/${Q}</span>`,'最近一小时没交过')],'')};
+const V={
+'聊天':()=>`<ul style="margin-top:14px;margin-bottom:130px">${S.messages.map(m=>li(`<b>${esc(m.who)}</b>`,`<span class="n dim">${t(m.ts)}</span>`,`${m.task_id?short(m.task_id)+'<br>':''}<span style="color:var(--fg);font-size:15px;white-space:pre-wrap">${esc(m.text)}</span>`,m.user)).join('')||'<li class=empty>还没有消息</li>'}</ul><form id=sf><div>${['all',...S.sessions.map(x=>x.name)].map(n=>`<button type=button data-at="${esc(n)}">@${esc(n)}</button>`).join('')}</div><textarea id=sx maxlength=2000 rows=1 aria-label=消息 placeholder=写消息>${esc(draft)}</textarea><button>发送</button></form>`,
+'我们':()=>{const b=S.beat?.on?S.beat:null,o=S.pending.filter(x=>x.ours),d=S.done.filter(x=>x.ours);return quota()+sec('在做',S.claims.length+' 道',S.claims.map(x=>li(id(x.task_id,x.desk),`<span class="n dim">${x.kind=='long'?'攻关':'抢题'}</span>`,`${x.pts?num(x.pts)+' 分，':''}${lv(x)}${esc(x.session)}，${t(x.active)}有活动${b?.task==x.task_id?`<br><span class=good>挂着心跳，已 ${dur(b.elapsed)}，计 ${b.hours} 小时</span>`:''}${x.note?'<br>'+esc(x.note):''}`)),'现在没有认领的题')
+ +sec('排队提交',S.queue.length+' 条',S.queue.map(x=>li(id(x.task_id,x.desk),`<span class=n>${num(x.pts)} 分</span>`,`${x.state=='armed'?esc(x.reason):'第 '+x.pos+' 位'}，${esc(x.session)}${x.rival?'，<span class=bad>对手核验中</span>':''}${x.reason?'，'+esc(x.reason):''}<div style="display:flex;gap:8px;margin-top:8px">${act('pin',x.id,x.pinned?'取消置顶':'置顶')}${act('cancel',x.id,'取消')}</div>`)),'队列是空的')
+ +sec('核验中',o.length+' 条',o.map(x=>sub(x)),'没有我们的提交在核验')+sec('最近结果','2 小时',d.map(x=>sub(x,1)),'最近 2 小时没有结果')},
+'新题':()=>sec('新题',`最近 2 小时 ${S.counts.new} 道`,S.new.map(x=>li(id(x.id,x.desk),`<span class=n>${num(x.points)} 分</span>`,`${lv(x)}${x.status=='open'?'开放':'已关闭'}，${t(x.opened)}${x.expect<x.points?'，预计实得 '+num(x.expect):''}${x.claim?'，'+esc(x.claim)+' 在做':''}`,x.claim)),'最近 2 小时没有新题'),
+'对手':()=>sec('全平台待核验',S.counts.pending+' 条',S.pending.filter(x=>!x.ours).map(x=>sub(x)),'没有核验中的提交')+sec('全平台已核验',`最近 2 小时 ${S.counts.done} 条`,S.done.filter(x=>!x.ours).map(x=>sub(x,1)),'最近 2 小时没有结果'),
+'系统':()=>sec('开关','',[sw('submit_enabled','自动提交'),sw('heartbeat','自动心跳'),sw('prebuild','自动预编译')],'')
+ +sec('在线 session',S.sessions.length+' 个',S.sessions.map(x=>li(esc(x.name),`<span class="n dim">${esc(x.client)}</span>`,`${esc(JSON.parse(x.desks).join('、')||'不订阅新题')}，${t(x.last_seen)}`)),'没有')
+ +(S.slots?sec('编译',`空 ${S.slots.free}/${S.slots.total} 槽`,[li('空闲内存',`<span class=n>${S.slots.gb} GB</span>`,`提交额度剩 ${S.slots.commit} GB，平台模块备好 ${num(S.build?.live)} 个`),...S.slots.running.filter(r=>r.kind!='old').map(r=>li(esc(r.label),`<span class="n dim">${dur(r.secs)}</span>`))],''):'')
+ +sec('健康','',Object.entries(S.health).map(([k,h])=>li(esc(k),h.err?'<span class=bad>出错</span>':'<span class=good>正常</span>',h.err?esc(h.err):h.ok?t(h.ok):'')),'')+sec('最近事件','',S.events.map(x=>li(esc(x.text),'',t(x.ts))),'还没有事件')};
+function draw(){const s=S.score;$('#p').textContent=s?num(s.points):'–';$('#g').textContent='+'+num(S.gained.points+S.gained.impact);$('#i').textContent=s?num(s.impact):'–';$('#k').textContent=s?s.rank:'–';
+ const m=said?[said]:[...(S.settings.submit_enabled?[]:['已暂停上传：提交会留在队列里。']),...Object.entries(S.health).filter(([,h])=>h.err).map(([k])=>k+'出错，详情在“系统”。')];$('#warn').textContent=m.join(' ');
+ $('nav').innerHTML=TABS.map(x=>`<button role=tab aria-selected=${x==tab}>${x}</button>`).join('');const x=$('#sx'),foc=x&&x==document.activeElement?[x.selectionStart,x.selectionEnd]:0;if(composing)return;const sl=$('#sf div')?.scrollLeft||0;$('main').innerHTML=V[tab]();if(tab=='聊天'){const l=S.messages.at(-1)?.id||0;$('#sf div').scrollLeft=sl;if(l!=seen)scrollTo(0,1e9);seen=l;if(foc){$('#sx').focus();$('#sx').setSelectionRange(...foc)}}else seen=0}
+async function cmd(n,a){try{const r=await(await fetch('/api/'+n,{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify(a)})).json();if(r.code)say(r.text||'没有成功')}catch(e){say('连不上中心台')}}
+let nt;function say(x){said=x;$('#warn').textContent=x;clearTimeout(nt);nt=setTimeout(()=>{said='';if(S)draw()},6000)}
+document.addEventListener('compositionstart',()=>composing=1);document.addEventListener('compositionend',()=>composing=0);
+document.addEventListener('input',e=>{if(e.target.id=='sx')draft=e.target.value});
+document.addEventListener('submit',async e=>{e.preventDefault();const x=draft.trim();if(!x)return;try{const r=await(await fetch('/api/user_say',{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify({text:x})})).json();if(r.code)say(r.text);else{draft='';const b=$('#sx');if(b)b.value=''}}catch{say('连不上中心台')}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.at){draft=(draft&&!/\s$/.test(draft)?draft+' ':draft)+'@'+d.at+' ';const x=$('#sx');x.value=draft;x.focus();return}
+ if(b.getAttribute('role')=='tab'){tab=b.textContent;scrollTo(0,0);draw()}
+ else if(d.a){if(d.a!='cancel'||confirm('取消这条提交？'))cmd('queue_action',{action:d.a,queue_id:+d.i})}
+ else if(d.s){const on=!S.settings[d.s];if(d.s!='submit_enabled'||!on||confirm('开启后会用你的账号自动上传队列里的证明。旧提交队列必须已经停掉。确定开启？'))cmd('setting',{key:d.s,value:on?1:0})}});
+(async()=>{for(;;){if(document.hidden){await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}));continue}
+ try{const r=await fetch('/api/state?lite=1&since='+(S?S.rev:-1));if(!r.ok)throw 0;S=await r.json();skew=Date.now()/1000-S.now;if(said=='连不上中心台')said='';draw();await new Promise(r=>setTimeout(r,2500))}catch(e){say('连不上中心台');await new Promise(r=>setTimeout(r,3000))}}})();
+setInterval(()=>document.querySelectorAll('[data-t]').forEach(e=>e.textContent=dur(now()-e.dataset.t)+'前'),1000);
+</script></body></html>

@@ -1,0 +1,13 @@
+# local state and settings
+config.json
+config.tmp
+data/
+olean/
+.venv/
+__pycache__/
+*.bak*
+# built installers
+package/*.exe
+# private notes
+skill/tactics.md
+DOC-ISSUES.md

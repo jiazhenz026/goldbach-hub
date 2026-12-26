@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Goldbach 中心台</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--dim:#667085;--line:#e3e6eb;--acc:#2563c9;--good:#157a45;--bad:#b3322b;--warn:#93600a;--hl:#eaf1fd}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2127;--fg:#e5e8ed;--dim:#98a2b3;--line:#2e343d;--acc:#7eaaf5;--good:#5cc98e;--bad:#f08a83;--warn:#e0b15a;--hl:#22304a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.stat b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}.stat span,.dim{color:var(--dim)}
+.sp{flex:1}label{color:var(--dim)}input[type=number]{width:66px}input,button,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+nav{display:flex;gap:4px;padding:8px 16px 0}nav button{border:0;background:none;padding:5px 12px;color:var(--dim)}nav button[aria-selected=true]{background:var(--card);color:var(--fg);font-weight:600}
+main{flex:1;min-height:0;padding:8px 16px 14px;display:grid;gap:12px;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+main.one{grid-template:1fr/1fr}section{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;min-width:0}
+h2{font-size:13px;margin:0;padding:9px 12px;border-bottom:1px solid var(--line)}h2 span{font-weight:400;color:var(--dim);margin-left:6px}
+.scroll{overflow:auto;flex:1}table{border-collapse:collapse;width:100%}td,th{padding:5px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--card);color:var(--dim);font-weight:400}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.id{word-break:break-all;min-width:120px}tr.ours{background:var(--hl)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}.nw{white-space:nowrap}
+.empty{padding:22px;color:var(--dim);text-align:center}#banner{padding:7px 16px;display:none}#banner.on{display:block;background:var(--hl);color:var(--warn)}
+.pad{padding:12px 16px;overflow:auto;flex:1}.step{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.step>b{width:130px}.step>span{flex:1}
+.code{font:600 26px/1.3 Consolas,monospace;letter-spacing:2px;user-select:all}.flow{background:var(--hl);border-radius:8px;padding:12px 14px;margin:12px 0}.flow p{margin:4px 0}a{color:var(--acc)}
+.chat{display:flex;flex-direction:column}.msg{padding:7px 12px;border-bottom:1px solid var(--line);white-space:pre-wrap;word-break:break-word}.msg.me{background:var(--hl)}.msg b{margin-right:8px}.say{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:end}.say textarea{flex:1;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:none;height:52px}.chips{padding:8px 12px 0}.chips button{margin-right:6px}
+.form{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;max-width:460px}pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.6 Consolas,"Microsoft YaHei",monospace;user-select:text}
+main.home{grid-template:1fr 1fr/repeat(3,1fr)}.home td,.home th{padding:5px 6px}.home td.id{min-width:84px}.home td.nw:has(button){white-space:normal;width:1%}.home td button{white-space:nowrap;margin:1px 0}.home section:nth-of-type(1) td.nw:last-child{white-space:normal}
+@media(max-width:900px){body{height:auto}main{display:block}section{margin-bottom:12px;max-height:420px}}
+</style></head><body>
+<header id="top"><div class="stat"><b id="pts">–</b><span id="ptsl">总分</span></div><div class="stat"><b id="gain">–</b><span>启动后得分</span></div>
+<div class="stat"><b id="imp">–</b><span>影响分</span></div><div class="stat"><b id="rank">–</b><span>排名</span></div><div class="sp"></div>
+<label>拉新题 <input id="ti" type="number" min="10" max="1200"> 秒</label><label>拉提交 <input id="si" type="number" min="10" max="1200"> 秒</label>
+<button id="ac" title="登录状态和 agent 接入"></button><button id="nf" title="得分、被拒、对手通过时弹 Windows 通知"></button><button id="pr" title="提前编好新题依赖的模块。电脑卡就关掉，agent 要用的模块照常编"></button><button id="hb" title="有题在做就自动挂心跳，做完换下一题"></button><button id="sw"></button></header><div id="banner" role="status"></div>
+<nav role="tablist"></nav><main id="m"></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+let S=null,tab='总览',skew=0,found=null;
+const TABS=['总览','聊天','session','编译','题库','健康','账号','手机'];let asked=0;
+const W={queued:'排队中',armed:'等合并',uploading:'上传中',uncertain:'核对中',uploaded:'核验中',running:'核验中',accepted:'通过',rejected:'被拒',superseded:'被抢先',closed:'题已关闭',failed:'上传失败',cancelled:'已取消'};
+const C={accepted:'good',rejected:'bad',failed:'bad',superseded:'warn',closed:'warn'};
+const now=()=>Date.now()/1000-skew;
+const dur=s=>{s=Math.max(0,s|0);return s<60?s+' 秒':s<7200?(s/60|0)+' 分钟':s<172800?(s/3600|0)+' 小时':(s/86400|0)+' 天'};
+const t=x=>`<span data-t="${x}">${dur(now()-x)}前</span>`,num=x=>Math.round(x||0).toLocaleString('zh-CN');
+const st=s=>`<span class="nw ${C[s]||''}">${W[s]||esc(s)}</span>`;
+async function cmd(name,a){try{const r=await(await fetch('/api/'+name,{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify(a||{})})).json();if(r.code)note(r.text);return r}catch(e){note('连不上中心台')}}
+let nt;function note(x){const b=$('#banner');b.textContent=x;b.className='on';clearTimeout(nt);nt=setTimeout(banner,8000)}
+function banner(){if(!S)return;const b=$('#banner'),m=[];if(!S.settings.submit_enabled)m.push('已暂停上传：提交会留在队列里。');
+ if(S.account&&!S.account.ready)m.push('还没登录好，新题、提交和心跳都停着。到“账号”页登录。');
+ if(S.subs_gap&&now()-S.subs_gap<7200)m.push('提交记录可能漏了一段，可以把拉提交的间隔调短。');for(const[k,h]of Object.entries(S.health))if(h.err)m.push(k+'出错：'+h.err);
+ b.textContent=m.join('　');b.className=m.length?'on':''}
+const box=(h,n,head,rows,empty)=>`<section><h2>${h}<span>${n}</span></h2><div class="scroll" data-k="${h}">${rows.length?`<table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`:`<div class="empty">${empty}</div>`}</div></section>`;
+const lv=x=>x.rarity?esc(x.rarity)+(x.power?' '+x.power:''):'';
+const newBox=()=>box('新题','最近 2 小时 '+S.new.length+' 道','<th>题</th><th>等级</th><th class=n>分值</th><th class=n>预计实得</th><th>状态</th><th>发布</th>',S.new.map(x=>`<tr class="${x.claim?'ours':''}"><td class=id title="${esc(x.plain)}">${esc(x.id.slice(2))}</td><td class=nw>${lv(x)}</td><td class=n>${num(x.points)}</td><td class=n>${num(x.expect)}</td><td class=nw>${x.status=='open'?'开放':'<span class=dim>已关闭</span>'}${x.claim?'<br>'+esc(x.claim)+' 在做':''}</td><td class=nw>${t(x.opened)}</td></tr>`),'最近 2 小时没有新题');
+const subRow=(x,f)=>`<tr class="${x.ours||x.watched?'ours':''}"><td class=id>${esc(x.task_id.slice(2))}</td><td>${x.ours?'<b>我们</b>':esc(x.handle)}</td><td>${st(f?x.state:'uploaded')}</td>${f?`<td class=n>${num(x.points)}</td>`:''}<td class=nw>${t(f?x.finished_at:x.created_at)}</td></tr>`;
+const pend=()=>box('全平台待核验',S.pending.length+' 条','<th>题</th><th>谁</th><th>状态</th><th>提交</th>',S.pending.map(x=>subRow(x)),'现在没有核验中的提交');
+const done=()=>box('全平台已核验','最近 2 小时','<th>题</th><th>谁</th><th>结果</th><th class=n>得分</th><th>完成</th>',S.done.map(x=>subRow(x,1)),'最近 2 小时没有结果');
+const btn=(a,id,l)=>`<button data-act="${a}" data-id="${id}">${l}</button>`;
+const queue=()=>box('任务队列',S.queue.length+' 条排队','<th class=n>顺序</th><th>题</th><th class=n>分值</th><th>说明</th><th></th>',S.queue.map(x=>{const q=S.quota.find(d=>d.desk==x.desk);return`<tr><td class=n>${x.pos}</td><td class=id>${esc(x.task_id.slice(2))}<br><span class=dim>${esc(x.session)}</span></td><td class=n>${num(x.pts)}</td><td>${[x.pinned?'已置顶':'',x.high?'高分':'',x.rival?'<span class=bad>对手核验中</span>':'',q&&q.next>0?'名额约 '+dur(q.next)+'后空出，其间每 90 秒试交':'',esc(x.reason)].filter(Boolean).join('，')}</td><td class=nw>${btn('pin',x.id,x.pinned?'取消置顶':'置顶')} ${btn('cancel',x.id,'取消')}</td></tr>`}),'队列是空的');
+const recent=()=>box('我们最近的提交','24 小时','<th>题</th><th>结果</th><th class=n>得分</th><th>说明</th><th></th>',S.recent.map(x=>`<tr><td class=id>${esc(x.task_id.slice(2))}<br><span class=dim>${esc(x.session)}</span></td><td>${st(x.state)}</td><td class=n>${num(x.awarded)}</td><td>${esc(x.reason)}</td><td>${['failed','cancelled'].includes(x.state)?btn('retry',x.id,'重试'):''}</td></tr>`),'还没有处理过提交');
+const quota=()=>box('各台配额','每台每小时 '+S.settings.quota+' 次','<th>台</th><th class=n>已用</th><th>下一个名额</th><th class=n>近期实得比例</th>',S.quota.map(x=>`<tr><td>${esc(x.desk)}</td><td class=n>${x.used}/${S.settings.quota}</td><td>${x.next>0?dur(x.next)+'后':'现在就有'}</td><td class=n>${Math.round(x.ratio*100)}%</td></tr>`),'最近一小时没有提交');
+const sess=()=>box('在线 session',S.sessions.length+' 个','<th>名字</th><th>客户端</th><th>订阅</th><th>上次活动</th>',S.sessions.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.client)}<br><span class=dim>${esc(x.model)}</span></td><td>${esc(JSON.parse(x.desks).join('、')||'无')}${x.chain?'，链式':''}</td><td class=nw>${t(x.last_seen)}</td></tr>`),'还没有 session 登录');
+const beat=()=>S.beat&&S.beat.on?S.beat:null,beatLine=()=>{const b=beat();return b?`；心跳挂在 ${esc(b.task.slice(2))}，已连续 ${dur(b.elapsed)}，计 ${b.hours} 小时`:S.settings.heartbeat?'；心跳：没有在做的题':'；心跳已关'};
+const claims=()=>box('认领中',S.claims.length+' 道'+beatLine(),'<th>研究台</th><th>题</th><th>谁</th><th>类型</th><th>最近进度</th><th>上次活动</th>',S.claims.map(x=>`<tr class="${beat()?.task==x.task_id?'ours':''}"><td class=nw>${esc(x.desk)}</td><td class=id>${esc(x.task_id.slice(2))}${beat()?.task==x.task_id?'<br><span class=good>挂着心跳</span>':''}</td><td>${esc(x.session)}</td><td class="nw ${x.kind=='long'&&now()-x.active>259200?'warn':''}">${x.kind=='long'?'攻关':'抢题'}</td><td>${esc(x.note)}</td><td class=nw>${t(x.active)}</td></tr>`),'没有认领中的题');
+const evs=()=>box('最近事件','','<th>时间</th><th>内容</th>',S.events.map(x=>`<tr><td class=nw>${t(x.ts)}</td><td style="word-break:break-word">${esc(x.text)}</td></tr>`),'还没有事件');
+const health=()=>box('健康','','<th>项目</th><th>上次成功</th><th>错误</th>',Object.entries(S.health).map(([k,h])=>`<tr><td>${esc(k)}</td><td>${h.ok?t(h.ok):'还没有'}</td><td class=bad>${esc(h.err)}</td></tr>`),'还没有数据');
+const bank=()=>{const b=S.bank,y=S.sync;return`<section><h2>题库<span>共 ${num(b.total)} 道，开放 ${num(b.open)} 道，其中 ${num(b.ready)} 道有完整命题${y&&y.phase!='idle'?'；正在同步 '+num(y.off)+'/'+num(y.total):''}</span></h2><form id=f style="padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap"><input name=w placeholder="关键词，空格隔开" style="flex:1;min-width:180px"><input name=desk placeholder="研究台"><input name=min type=number placeholder="最低分"><select name=rar aria-label="等级"><option value="">全部等级</option><option>UR</option><option>SSR</option><option>SR</option><option>R</option><option>N</option></select><select name=so aria-label="排序"><option value=points>按分值</option><option value=easy>按近期可攻</option><option value=power>按战力</option><option value=new>按最新</option></select><label><input name=un type=checkbox> 只看没人做过的</label><button>搜索</button></form><pre class=scroll data-k=bank style="margin:0;padding:0 12px 12px;white-space:pre-wrap;font:inherit">${esc(found||'输入关键词搜索，也可以只选等级或研究台。')}</pre></section>`};
+let room='';
+const chat=()=>{const all=S.messages,ts=[...new Set([...all.map(m=>m.task_id),...S.claims.map(c=>c.task_id),room].filter(Boolean))],rows=room?all.filter(m=>m.task_id==room):all;
+ return`<section><h2>聊天<span>@ 到的 session 会被叫醒，其他的下次有事件时一起看到</span></h2><div class=scroll data-k=chat>${rows.map(m=>`<div class="msg ${m.user?'me':''}"><b>${esc(m.who)}</b><span class=dim>${t(m.ts)}${m.task_id?'，'+esc(m.task_id.slice(2)):''}</span><br>${esc(m.text)}</div>`).join('')||'<div class=empty>还没有消息。写“@名字 去做某道题”，那个 agent 就会收到。</div>'}</div>
+ <div class=chips>${['all',...S.sessions.map(x=>x.name)].map(n=>`<button data-at="${esc(n)}">@${esc(n)}</button>`).join('')}</div><form id=sf class=say><textarea id=sx maxlength=2000 aria-label="消息" placeholder="写消息，回车发送，Shift+回车换行">${esc(draft)}</textarea><select id=sr aria-label="发到哪里"><option value="">公共频道</option>${ts.map(x=>`<option value="${esc(x)}" ${x==room?'selected':''}>${esc(x.slice(2))}</option>`).join('')}</select><button>发送</button></form></section>`};let draft='',seen=0;
+let P=null,pbusy='';
+const loadP=async a=>{pbusy=a;draw();const r=await cmd('phone',{action:a});if(r&&!r.code)P=r.data;pbusy='';draw()};
+const phone=()=>{if(!P&&!pbusy)setTimeout(()=>loadP('status'));const b=(a,l)=>`<button data-ph="${a}" ${pbusy?'disabled':''}>${pbusy==a?'请稍等':l}</button>`,step=(n,s,x)=>`<div class=step><b>${n}</b>${s}${x||''}</div>`,ts='<a href="https://tailscale.com/download" target=_blank>打开下载页</a>';
+ return`<section><h2>电脑上<span>用 Tailscale 连接，只有你自己账号下的设备能打开</span></h2><div class=pad>`+(!P?'<p class=dim>正在检查</p>':
+ step('1. 安装 Tailscale',P.installed?'<span class=good>已安装</span>':'<span class=warn>没有安装</span> '+ts,b('status','重新检查'))
+ +step('2. 登录',P.signed_in?'<span class=good>已连接</span>':'<span class=warn>没有连接</span><span class=dim>在托盘的 Tailscale 图标里登录，免费账号就够</span>')
+ +step('3. 手机访问',P.on?'<span class=good>已开启</span>':'<span class=dim>没有开启</span>',P.on?b('off','关闭'):P.installed&&P.signed_in?b('on','开启'):'')
+ +(P.url?`<div class=flow><p>手机上打开这个网址：</p><p><b id=pu style="user-select:all;word-break:break-all">${esc(P.url)}</b></p><p><button data-copy="pu">复制网址</button></p></div>`:''))
+ +`</div></section><section><h2>手机上</h2><div class=pad><ol style="margin:0;padding-left:20px;line-height:1.9"><li>在应用商店安装 Tailscale，用<b>和电脑同一个账号</b>登录，打开连接开关。</li><li>用手机浏览器打开左边的网址。第一次可能要等几秒。</li><li>添加到主屏幕，以后像应用一样打开。iPhone：Safari 的分享按钮，选“添加到主屏幕”。安卓：Chrome 菜单，选“添加到主屏幕”。</li></ol><p><b>打不开时</b></p><ul style="margin:0;padding-left:20px;line-height:1.9"><li>看手机上的 Tailscale 是不是已连接。它和其他 VPN 通常不能同时开。</li><li>电脑要开着、没有睡眠，中心台要在运行。</li><li>显示 403：手机登录的不是同一个 Tailscale 账号。</li></ul><p class=dim>手机上能看状态、聊天、改开关、置顶或取消提交，不能登录账号，也不能认领题目。</p></div></section>`};
+const act2=(a,l)=>`<button data-acc="${a}">${l}</button>`;
+const login=()=>{const a=S.account;if(!a)return'';const miss=a.tools.filter(x=>!x.ok),f=a.flow,yes=x=>`<span class=good>${x}</span>`,no=x=>`<span class=warn>${x}</span>`;
+ const step=(n,s,b)=>`<div class=step><b>${n}</b>${s}${b||''}</div>`;
+ return`<section><h2>登录<span>由官方命令完成，中心台不接触你的密码和令牌</span></h2><div class=pad>`
+ +step('1. 所需软件',!a.tools.length?'<span>正在检查</span>':miss.length?`<span class=warn>缺 ${miss.map(x=>`<a href="${x.url}" target=_blank>${esc(x.name)}</a>`).join('、')}，点名字打开下载页</span>`:yes('都已安装'),act2('check','重新检查'))
+ +step('2. GitHub',a.github?yes('已登录：'+esc(a.github)):a.github===''?no('没有登录'):'<span class=dim>还没查到</span>',act2('github',a.github?'换账号':'登录'))
+ +(a.other?step('',no(`中心台现在用的是 ${esc(a.handle)}`),act2('use','改用 '+esc(a.github))):'')
+ +step('3. Goldbach 平台',a.platform?yes('已授权'):a.platform===false?no('没有授权或已过期'):'<span class=dim>还没查到</span>',act2('platform',a.platform?'重新授权':'授权'))
+ +(f?`<div class=flow><b>${f.step=='github'?'登录 GitHub':'授权 Goldbach 平台'}</b>`+(f.error?`<p class=bad>没有成功：${esc(f.error)}</p>${act2(f.step,'再试一次')} ${act2('cancel','关闭')}`
+  :f.code?`<p>打开 GitHub，输入这个码，然后点同意：</p><p class=code id=cd>${esc(f.code)}</p><p><button data-copy="cd">复制</button> <a href="${esc(f.url)}" target=_blank>打开 GitHub</a> ${act2('cancel','取消')}</p><p class=dim>同意后这里会自动更新。</p>`:`<p>正在获取验证码</p>${act2('cancel','取消')}`)+'</div>':'')
+ +(a.ready&&!f?'<p class=good>登录完成。接下来在右边接入 agent。</p>':'')+'</div></section>'};
+const J={n:'snipe-1',c:'claude',d:'all',m:0};
+const brief=()=>{const q=J.c=='codex'||J.c=='antigravity',d=J.d.trim();return `你可以用这台电脑上的 Goldbach 中心台接题、编译、提交和收通知，命令是 gbhub。\n1. 先读 goldbach-hub skill。如果没有这个 skill，运行 gbhub --help 看用法。\n2. 登录：gbhub signin ${J.n.trim()||'snipe-1'} --client ${J.c} --model <你的真实模型名>${d?' --desks '+d:''}${+J.m?' --min '+(+J.m):''}\n3. ${q?'登录后直接结束本轮，有新题或裁决时会自动叫你。':'在后台运行 gbhub wait '+(J.n.trim()||'snipe-1')+'，它退出就是有事件，处理完马上重新运行。'}\n4. 收到新题后自己判断要不要做。要做就 gbhub take，证明写好后 gbhub check <题号> --submit。\n5. 不要用官方命令提交，也不要自己轮询平台。收工时运行 gbhub signout ${J.n.trim()||'snipe-1'}。`};
+const join=()=>`<section><h2>接入 agent<span>填好后复制，发给 agent</span></h2><div class=pad><form id=jf class=form><label for=jn>名字</label><input id=jn value="${esc(J.n)}"><label for=jc>客户端</label><select id=jc>${[['claude','Claude Code'],['codex','Codex'],['antigravity','Antigravity'],['kimi','Kimi'],['deepseek','DeepSeek Harness'],['other','其他']].map(([v,l])=>`<option value=${v} ${v==J.c?'selected':''}>${l}</option>`).join('')}</select><label for=jd>接哪些台</label><input id=jd value="${esc(J.d)}" title="逗号分隔。all 是全部；all,-goldbach 是除它以外；留空只收自己的题"><label for=jm>最低标价</label><input id=jm type=number min=0 value="${esc(J.m)}"></form><pre id=jp>${esc(brief())}</pre><button data-copy="jp">复制提示词</button></div></section>`;
+const K={snipe:'抢题',long:'攻关',prebuild:'预编译',old:'旧脚本'};
+const slots=()=>{const x=S.slots;if(!x)return box('编译槽','','',[],'编译调度没有启动');return box('编译槽',`空 ${x.free}/${x.total}，空闲内存 ${x.gb} GB，提交额度剩 ${x.commit} GB`,'<th>类型</th><th>在编</th><th class=n>已用</th>',[...x.running.map(r=>`<tr><td class=nw>${K[r.kind]||esc(r.kind)}</td><td class=id>${esc(r.label)}</td><td class="n">${r.secs?dur(r.secs):''}</td></tr>`),...x.waiting.map(r=>`<tr><td class="nw warn">${K[r.kind]}，等槽</td><td class=id>${esc(r.label)}</td><td class=n>${dur(r.secs)}</td></tr>`)],'现在没有编译')};
+const prebuild=()=>{const b=S.build;if(!b)return box('平台模块','','',[],'没有启动');return `<section><h2>平台模块<span>已备好 ${num(b.live)}，待处理 ${num(b.todo)}，失败 ${b.failed.length}；主干 ${esc(b.rev)}</span></h2><div class=scroll data-k=pre><p style="padding:0 12px"><button id=pb>${S.settings.prebuild?'停止自动预编译':'开启自动预编译'}</button> <span class=dim>${S.settings.prebuild?'新题依赖和刚合并的模块会自动编好':'现在只搬用旧产物，并编 agent 要用的模块'}</span></p><table><tbody>${b.busy.map(x=>`<tr><td class=id>${esc(x.mod)}</td><td class=nw>正在处理 ${dur(x.secs)}</td></tr>`).join('')}${b.failed.map(x=>`<tr><td class=id>${esc(x.mod)}</td><td class=bad>${esc(x.err)}</td></tr>`).join('')}</tbody></table></div></section>`};
+const V={'聊天':chat,'总览':()=>newBox()+queue()+recent()+pend()+done()+quota(),'session':()=>sess()+claims(),'编译':()=>slots()+prebuild(),'题库':bank,'健康':()=>health()+evs(),'账号':()=>login()+join(),'手机':phone};
+function draw(){if(!S)return;if(S.account){$('#ac').textContent=S.account.ready?'账号：'+S.account.handle:'未登录';if(!asked++&&!S.account.ready)tab='账号'}
+ const s=S.score,edit=document.activeElement;$('#pts').textContent=s?num(s.points):'–';$('#gain').textContent='+'+num(S.gained.points+S.gained.impact);$('#gain').title=`通过 ${S.gained.n} 题得 ${num(S.gained.points)}，影响分 ${num(S.gained.impact)}`;
+ $('#imp').textContent=s?num(s.impact):'–';$('#rank').textContent=s?s.rank:'–';$('#ptsl').textContent=s&&now()-s.ts>900?'总分（'+dur(now()-s.ts)+'前）':'总分';
+ if(edit!=$('#ti'))$('#ti').value=S.settings.tasks_interval;if(edit!=$('#si'))$('#si').value=S.settings.subs_interval;$('#nf').textContent='通知：'+(S.settings.notify?'开':'关');$('#pr').textContent='预编译：'+(S.settings.prebuild?'开':'关');$('#hb').textContent='心跳：'+(!S.settings.heartbeat?'关':beat()?'挂着':'待命');$('#sw').textContent=S.settings.submit_enabled?'暂停提交':'开启提交';banner();
+ $('nav').innerHTML=TABS.map(x=>`<button role=tab aria-selected=${x==tab}>${x}</button>`).join('');
+ const typing=tab=='聊天'&&$('#sf')?.contains(edit)?edit.id:'',caret=typing=='sx'?[edit.selectionStart,edit.selectionEnd]:0;if(typing=='sr'||composing)return;
+ if(tab=='题库'&&$('#f')?.contains(edit)||tab=='账号'&&$('#jf')?.contains(edit)&&!S.account?.flow)return;if((tab=='账号'||tab=='手机')&&!getSelection().isCollapsed)return;const pos={};document.querySelectorAll('[data-k]').forEach(e=>pos[e.dataset.k]=e.scrollTop);const m=$('#m');m.className=tab=='题库'||tab=='聊天'?'one':tab=='总览'?'home':'';
+ if(tab=='session'||tab=='健康'||tab=='编译'||tab=='账号'||tab=='手机')m.style.gridTemplateRows='1fr';else m.style.gridTemplateRows='';m.innerHTML=V[tab]();document.querySelectorAll('[data-k]').forEach(e=>e.scrollTop=pos[e.dataset.k]||0);
+ if(tab=='聊天'){const c=$('[data-k=chat]'),last=S.messages.at(-1)?.id||0;if(pos.chat==null||last!=seen)c.scrollTop=1e9;seen=last;if(caret){const x=$('#sx');x.focus();x.setSelectionRange(...caret)}}}
+let composing=0;
+async function loop(){for(;;){try{const r=await fetch('/api/state?since='+(S?S.rev:-1));S=await r.json();skew=Date.now()/1000-S.now;draw();await new Promise(r=>setTimeout(r,700))}catch(e){note('中心台没有响应，正在重连');await new Promise(r=>setTimeout(r,2000))}}}
+$('nav').onclick=e=>{if(e.target.role=='tab'||e.target.getAttribute('role')=='tab'){tab=e.target.textContent;draw()}};
+document.addEventListener('click',e=>{if(e.target.id=='pb'||e.target.id=='pr')cmd('setting',{key:'prebuild',value:S.settings.prebuild?0:1});if(e.target.id=='nf')cmd('setting',{key:'notify',value:S.settings.notify?0:1});const a=e.target.dataset?.act;if(a&&(a!='cancel'||confirm('取消这条提交？')))cmd('queue_action',{action:a,queue_id:+e.target.dataset.id})});
+document.addEventListener('input',e=>{const k={jn:'n',jc:'c',jd:'d',jm:'m'}[e.target.id];if(k){J[k]=e.target.value;$('#jp').textContent=brief()}});
+document.addEventListener('click',async e=>{const d=e.target.dataset||{};if(d.ph)loadP(d.ph);if(d.acc)cmd('account',{action:d.acc});if(d.copy){const x=$('#'+d.copy);try{await navigator.clipboard.writeText(x.textContent)}catch{getSelection().selectAllChildren(x);document.execCommand('copy');getSelection().removeAllRanges()}e.target.textContent='已复制'}});
+$('#ac').onclick=()=>{tab='账号';draw()};
+document.addEventListener('compositionstart',()=>composing=1);document.addEventListener('compositionend',()=>composing=0);
+document.addEventListener('input',e=>{if(e.target.id=='sx')draft=e.target.value});
+document.addEventListener('keydown',e=>{if(e.target.id=='sx'&&e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+document.addEventListener('change',e=>{if(e.target.id=='sr'){room=e.target.value;e.target.blur();draw()}});
+document.addEventListener('click',e=>{const n=e.target.dataset?.at;if(n){draft=(draft&&!/\s$/.test(draft)?draft+' ':draft)+'@'+n+' ';const x=$('#sx');x.value=draft;x.focus()}});
+async function send(){const x=draft.trim();if(!x)return;const r=await cmd('user_say',{text:x,task:room||null});if(r&&!r.code&&draft.trim()==x){draft='';const b=$('#sx');if(b)b.value=''}}
+document.addEventListener('submit',e=>{if(e.target.id=='sf'||e.target.id=='jf'){e.preventDefault();e.stopImmediatePropagation();if(e.target.id=='sf')send()}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,r=await cmd('find',{words:f.w.value.split(/\s+/).filter(Boolean),desk:f.desk.value||null,min:+f.min.value||0,untried:f.un.checked,rarity:f.rar.value?[f.rar.value]:null,sort:f.so.value,limit:100});if(r&&!r.code){found=r.text;$('pre').textContent=found}});
+for(const[i,k]of[['#ti','tasks_interval'],['#si','subs_interval']])$(i).onchange=async e=>{await cmd('setting',{key:k,value:e.target.value});e.target.blur()};
+$('#hb').onclick=()=>cmd('setting',{key:'heartbeat',value:S.settings.heartbeat?0:1});
+$('#sw').onclick=()=>{const on=!S.settings.submit_enabled;if(!on||confirm('开启后，中心台会用你的账号自动上传队列里的证明。旧提交队列必须已经停掉。确定开启？'))cmd('setting',{key:'submit_enabled',value:on?1:0})};
+setInterval(()=>document.querySelectorAll('[data-t]').forEach(e=>e.textContent=dur(now()-e.dataset.t)+'前'),1000);loop();
+</script></body></html>
