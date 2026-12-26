@@ -4,8 +4,10 @@ from pathlib import Path
 
 FROZEN = getattr(sys, 'frozen', False)
 # The installed program holds only the window; app.json next to it says where the hub itself lives.
-HERE = Path(json.loads((Path(sys.executable).parent / 'app.json').read_text(encoding='utf-8-sig'))['hub']) if FROZEN else Path(__file__).resolve().parent
-CONF = json.loads((HERE / 'config.json').read_text(encoding='utf-8'))
+HUB = Path(json.loads((Path(sys.executable).parent / 'app.json').read_text(encoding='utf-8-sig'))['hub']) if FROZEN else Path(__file__).resolve().parents[2]
+if not (HUB / 'config.json').exists():  # first start
+    shutil.copyfile(HUB / 'config.example.json', HUB / 'config.json')
+CONF = json.loads((HUB / 'config.json').read_text(encoding='utf-8'))
 PORT = int(os.environ.get('GBHUB_PORT') or CONF['port'])
 SINCE = time.time()
 URL = f'http://127.0.0.1:{PORT}/'
@@ -29,8 +31,8 @@ def alive():
 
 
 def start_hub():
-    (HERE / 'data').mkdir(exist_ok=True)
-    log = open(HERE / 'data' / 'daemon.log', 'a', encoding='utf-8')
+    (HUB / 'data').mkdir(exist_ok=True)
+    log = open(HUB / 'data' / 'daemon.log', 'a', encoding='utf-8')
     exe = CONF.get('python') or shutil.which('python') if FROZEN else Path(sys.base_prefix) / 'python.exe'  # standard library only
     if not exe:
         raise RuntimeError('找不到 python.exe，请在 hub/config.json 里写明 "python"')
@@ -38,7 +40,7 @@ def start_hub():
     if FROZEN:
         ctypes.windll.kernel32.SetDllDirectoryW(None)  # child processes would otherwise load our bundled DLLs
     flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-    return subprocess.Popen([str(exe), str(HERE / 'hubd.py')], cwd=HERE, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=flags,
+    return subprocess.Popen([str(exe), str(HUB / 'src/goldbach_hub/hubd.py')], cwd=HUB, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=flags,
                      env=dict(env, PYTHONUTF8='1', GBHUB_SINCE=str(SINCE)))
 
 
@@ -149,6 +151,6 @@ def main():
 
 if __name__ == '__main__':
     if sys.stderr is None:  # pythonw has no console, so a crash would otherwise leave no trace
-        (HERE / 'data').mkdir(exist_ok=True)
-        sys.stdout = sys.stderr = open(HERE / 'data' / 'app.log', 'a', encoding='utf-8', buffering=1)
+        (HUB / 'data').mkdir(exist_ok=True)
+        sys.stdout = sys.stderr = open(HUB / 'data' / 'app.log', 'a', encoding='utf-8', buffering=1)
     main()

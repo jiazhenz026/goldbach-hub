@@ -4,11 +4,12 @@ Exit codes: 0 ok, 1 proof has errors, 2 usage or request error, 3 task closed, 4
 """
 import argparse, http.client, json, os, re, shutil, subprocess, sys, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # bin/gbhub starts Python isolated from the folder of this file
-ROOT = os.path.dirname(HERE)
+SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, SRC)  # bin/gbhub starts Python isolated from the folder of this file
+HUB = os.path.dirname(SRC)
+ROOT = os.path.dirname(HUB)
 R = ROOT.replace('\\', '/')
-DOWN = '中心台未运行。请让用户双击 hub/Goldbach中心台.vbs 启动，或运行 python hub/app.py'
+DOWN = '中心台未运行。请让用户双击 hub/Goldbach中心台.vbs 启动，或运行 python hub/src/goldbach_hub/app.py'
 
 
 class Down(Exception):
@@ -16,7 +17,7 @@ class Down(Exception):
 
 
 def call(cmd, timeout=130, /, **a):
-    port = int(os.environ.get('GBHUB_PORT') or json.load(open(os.path.join(HERE, 'config.json'), encoding='utf-8'))['port'])
+    port = int(os.environ.get('GBHUB_PORT') or json.load(open(os.path.join(HUB, 'config.json'), encoding='utf-8'))['port'])
     c = http.client.HTTPConnection('127.0.0.1', port, timeout=timeout)
     end = time.time() + float(os.environ.get('GBHUB_PATIENCE') or 15)  # a restarting hub is back within seconds
     while True:
@@ -88,7 +89,7 @@ def concise(out, limit=60):
 
 def wait_deps(f, base, kind):
     """Wait a little for platform modules that are still being built. False: not ready yet."""
-    import leanrun
+    from goldbach_hub import leanrun
     mods = [m for m in leanrun.imports_of(open(f, encoding='utf-8', errors='replace').read())
             if not os.path.exists(os.path.join(base, 'lean', *m.split('.')) + '.lean')
             and not os.path.exists(os.path.join(base, 'olean', *m.split('.')) + '.olean')]
@@ -114,7 +115,7 @@ def merged_view(base, own, store):
     and platform modules in two folders cannot be imported together.
     """
     import glob
-    import leanrun
+    from goldbach_hub import leanrun
     mods = set()
     for f in glob.glob(os.path.join(base, 'lean', '**', '*.lean'), recursive=True):
         mods.update(leanrun.imports_of(open(f, encoding='utf-8', errors='replace').read()))
@@ -156,7 +157,7 @@ def outdated(base, own, but=None):
 
 
 def compile_here(f, path, args, log, kind, label):
-    import leanrun
+    from goldbach_hub import leanrun
     said = False
     while True:
         r = call('slot', kind=kind, pid=os.getpid(), label=label, timeout=50)

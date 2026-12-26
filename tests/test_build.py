@@ -1,8 +1,8 @@
 """python -m unittest test_build   (temporary git repository; the compiler is a stand-in except in Limits)"""
 import json, os, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent))
-import build, leanrun  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from goldbach_hub import build, leanrun  # noqa: E402
 from test_hub import Base as HubBase  # noqa: E402
 ME = os.getpid()
 

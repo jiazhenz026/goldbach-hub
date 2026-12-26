@@ -2,8 +2,10 @@
 import http.client, io, json, os, re, sqlite3, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
 from unittest import mock
-sys.path.insert(0, str(Path(__file__).parent))
-import account, core, gbhub, hubd  # noqa: E402
+HUB = Path(__file__).resolve().parents[1]
+PKG = HUB / 'src/goldbach_hub'
+sys.path.insert(0, str(HUB / 'src'))
+from goldbach_hub import account, core, gbhub, hubd, paths  # noqa: E402
 
 
 class FakeGW:
@@ -777,7 +779,7 @@ class Queue(Base):
         self.assertEqual({r['type'] for r in told}, {'closed', 'submit_failed'})  # never lost silently
         self.assertNotIn('旧队列', {r['session'] for r in told})
 
-    @unittest.skipUnless((Path(__file__).resolve().parents[1] / 'goldbach-proofs-cli').exists(), 'needs goldbach-proofs-cli next to this folder')
+    @unittest.skipUnless((HUB.parent / 'goldbach-proofs-cli').exists(), 'needs goldbach-proofs-cli next to this folder')
     def test_validator_takes_the_kind_from_the_file_name_not_from_negations(self):
         d = Path(self.tmp.name)
         st = 'forall (K : Type), \u00ac (K = Nat \u2227 K = Int)'.replace('forall', '\u2200')
@@ -1121,7 +1123,7 @@ class Server(Base):
         self.cli('take', a, '-s', 's1')
         for rc, text, want in ((0, "x.lean:1:2: warning: declaration uses `sorry`", 1), (1, 'x.lean:3:4: error: bad\n  ctx', 1), (0, '', 0)):
             fake = subprocess.CompletedProcess([], rc, stdout=text)
-            with mock.patch('gbhub.subprocess.run', return_value=fake), mock.patch('gbhub.bash', return_value='bash'):
+            with mock.patch('goldbach_hub.gbhub.subprocess.run', return_value=fake), mock.patch('goldbach_hub.gbhub.bash', return_value='bash'):
                 code, out = self.cli('check', a, '--submit')
             self.assertEqual(code, want, out)
             self.assertEqual(len(self.hub.q('SELECT * FROM queue')), int(want == 0))
@@ -1139,8 +1141,8 @@ class Server(Base):
 
         def run(rc, *args):
             fake = subprocess.CompletedProcess([], rc, stdout='' if rc == 0 else 'x.lean:1:1: error: bad')
-            with mock.patch('gbhub.subprocess.run', return_value=fake), mock.patch('gbhub.bash', return_value='bash'), \
-                    mock.patch('gbhub.call', self.no_store(gbhub.call)):
+            with mock.patch('goldbach_hub.gbhub.subprocess.run', return_value=fake), mock.patch('goldbach_hub.gbhub.bash', return_value='bash'), \
+                    mock.patch('goldbach_hub.gbhub.call', self.no_store(gbhub.call)):
                 return self.cli('check', a, *args)
         o.parent.mkdir(parents=True, exist_ok=True)
         o.write_text('good')
@@ -1181,7 +1183,7 @@ class Server(Base):
             if len(asked) == 1:
                 return {'code': 0, 'data': None}  # the hub has just started
             return {'code': 0, 'data': ['Conjectures.Q', 'Conjectures.P', 'Conjectures.NotBuilt']}
-        with mock.patch('gbhub.call', call):
+        with mock.patch('goldbach_hub.gbhub.call', call):
             v = Path(gbhub.merged_view(str(base), str(base / 'olean'), str(Path(self.tmp.name) / 'live')))
         self.assertEqual(asked, [('closure', ['Conjectures.A.H', 'Conjectures.P', 'Conjectures.Q'])] * 2)
         got = {f.relative_to(v).as_posix(): f.read_text() for f in v.rglob('*.olean')}
@@ -1192,7 +1194,7 @@ class Server(Base):
         f = Path(self.tmp.name) / 'talk.jsonl'
         f.write_text(text, encoding='utf-8')
         key = 'transcriptPath' if client == 'antigravity' else 'transcript_path'
-        p = subprocess.run([sys.executable, str(Path(__file__).parent / 'hook.py'), client], input=json.dumps({key: str(f), **k}).encode(),
+        p = subprocess.run([sys.executable, str(PKG / 'hook.py'), client], input=json.dumps({key: str(f), **k}).encode(),
                            capture_output=True, env=dict(os.environ, GBHUB_HOLD='2'), timeout=60)
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout or 'null')
@@ -1223,7 +1225,7 @@ class Server(Base):
         (home / '.codex').mkdir(parents=True)
         (home / '.codex/hooks.json').write_text(json.dumps(mine))
         (home / '.claude/skills/goldbach-hub').mkdir(parents=True)
-        run = lambda *a: subprocess.run([sys.executable, str(Path(__file__).parent / 'install.py'), 'cli', 'claude', 'codex', 'antigravity',  # noqa: E731
+        run = lambda *a: subprocess.run([sys.executable, str(HUB / 'scripts/install.py'), 'cli', 'claude', 'codex', 'antigravity',  # noqa: E731
                                          '--home', str(home), *a], check=True, capture_output=True)
         run(), run()
         self.assertEqual(len(json.loads((home / '.codex/hooks.json').read_text(encoding='utf-8'))['hooks']['Stop']), 2)
@@ -1290,9 +1292,9 @@ class Server(Base):
         conf = Path(self.tmp.name) / 'config.json'
         conf.write_text(json.dumps({'phone': {'host': 'pc.net', 'login': 'me@x'}}))
         me, x = {'Host': 'pc.net', 'Tailscale-User-Login': 'me@x'}, {'X-Gbhub': '1'}
-        real = hubd.HERE
-        (Path(self.tmp.name) / 'phone.html').write_text('phone')
-        with mock.patch('hubd.HERE', Path(self.tmp.name)):
+        (Path(self.tmp.name) / 'web').mkdir()
+        (Path(self.tmp.name) / 'web/phone.html').write_text('phone')
+        with mock.patch('goldbach_hub.hubd.HUB', Path(self.tmp.name)):
             self.assertEqual(self.raw('GET', '/', me), 200)
             self.assertEqual(self.raw('GET', '/api/state?lite=1', me), 200)
             self.assertEqual(self.raw('GET', '/', {'Host': 'pc.net'}), 403)
@@ -1304,10 +1306,10 @@ class Server(Base):
                 self.assertEqual(self.raw('POST', '/api/' + c, dict(me, **x)), 403)
             conf.write_text('{}')
             self.assertEqual(self.raw('GET', '/', me), 403)  # switched off
-        self.assertTrue((real / 'phone.html').exists())
+        self.assertTrue((HUB / 'web/phone.html').exists())
 
     def test_phone_page_switches_tailscale_serve(self):
-        import phone
+        from goldbach_hub import phone  # noqa: F401  (patched below)
         conf = Path(self.tmp.name) / 'config.json'
         conf.write_text('{"port": 8765, "handle": "me"}')
         ran, used = [], {}
@@ -1317,7 +1319,7 @@ class Server(Base):
             if a[0] == 'status':
                 return json.dumps({'BackendState': 'Running', 'Self': {'DNSName': 'pc.net.', 'UserID': 7}, 'User': {'7': {'LoginName': 'me@x'}}})
             return json.dumps(used) if a[1] == 'status' else ''
-        with mock.patch('phone.CONF', conf), mock.patch('phone.ts', ts), mock.patch('phone.exe', lambda: 'x'):
+        with mock.patch('goldbach_hub.phone.CONF', conf), mock.patch('goldbach_hub.phone.ts', ts), mock.patch('goldbach_hub.phone.exe', lambda: 'x'):
             do = lambda act: gbhub.call('phone', action=act)  # noqa: E731
             self.assertEqual(do('status')['data'], dict(installed=True, signed_in=True, on=False, url=None))
             used['Web'] = {'pc.net:443': {'Handlers': {'/': {}}}}
@@ -1328,7 +1330,7 @@ class Server(Base):
             self.assertFalse(do('off')['data']['on'])
             self.assertEqual(ran[-2], ('serve', '--https=443', 'off'))
             self.assertEqual(json.loads(conf.read_text()), {'port': 8765, 'handle': 'me'})
-        with mock.patch('phone.CONF', conf), mock.patch('phone.exe', lambda: None):
+        with mock.patch('goldbach_hub.phone.CONF', conf), mock.patch('goldbach_hub.phone.exe', lambda: None):
             self.assertIn('没有安装', gbhub.call('phone', action='on')['text'])
 
     def test_claim_without_folder_json_and_our_other_submissions(self):
@@ -1352,8 +1354,23 @@ class Server(Base):
         self.assertIn(a + ' 已通过 50 分', self.cli('status')[1])
 
     def test_isolated_start_finds_our_modules(self):
-        f = str(Path(__file__).parent / 'gbhub.py')
-        subprocess.run([sys.executable, '-I', '-S', '-c', 'import runpy,sys; runpy.run_path(sys.argv[1]); import leanrun', f], check=True)
+        f = str(PKG / 'gbhub.py')
+        subprocess.run([sys.executable, '-I', '-S', '-c', 'import runpy,sys; runpy.run_path(sys.argv[1]); from goldbach_hub import leanrun', f], check=True)
+
+    def test_first_start_makes_the_settings_file(self):
+        d = Path(self.tmp.name)
+        (d / 'config.example.json').write_text('{"port": 1}')
+        self.assertEqual(paths.config(d), {'port': 1})
+        (d / 'config.json').write_text('{"port": 2}')
+        self.assertEqual(paths.config(d), {'port': 2})
+
+    def test_pages_and_their_files_are_served(self):
+        for page in ('index', 'phone'):
+            text = (HUB / f'web/{page}.html').read_text(encoding='utf-8')
+            for name in re.findall(r'(?:src|href)="/([^"]+)"', text):
+                self.assertTrue((HUB / 'web' / name).exists(), name)
+                self.assertEqual(self.raw('GET', '/' + name, {'Host': f'127.0.0.1:{self.port}'}), 200, name)
+        self.assertEqual(self.raw('GET', '/../config.json', {'Host': f'127.0.0.1:{self.port}'}), 404)
 
     def test_down(self):
         with mock.patch.dict(os.environ, GBHUB_PORT='1', GBHUB_PATIENCE='0.1'):
@@ -1365,7 +1382,7 @@ class Server(Base):
         json.dumps(self.hub.state())
 
     def test_skill_documents_every_command(self):
-        doc = (Path(__file__).parent / 'skill' / 'commands.md').read_text(encoding='utf-8')
+        doc = (HUB / 'skill' / 'commands.md').read_text(encoding='utf-8')
         sub = next(x for x in gbhub.parser()._actions if x.dest == 'cmd').choices
         for name, p in sub.items():
             self.assertRegex(doc, rf'gbhub {name}\b')

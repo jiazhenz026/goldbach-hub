@@ -1,24 +1,3 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Goldbach</title>
-<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#14171c" media="(prefers-color-scheme:dark)">
-<style>
-:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--dim:#5f6979;--line:#e3e6eb;--acc:#2563c9;--good:#157a45;--bad:#b3322b;--warn:#93600a;--hl:#eaf1fd}
-@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2127;--fg:#e5e8ed;--dim:#98a2b3;--line:#2e343d;--acc:#7eaaf5;--good:#5cc98e;--bad:#f08a83;--warn:#e0b15a;--hl:#22304a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:14px 16px 6px}.stats b{display:block;font-size:20px;line-height:1.25;font-variant-numeric:tabular-nums}.stats span,.dim{color:var(--dim);font-size:13px}
-#warn{margin:8px 16px 0;padding:10px 12px;border-radius:10px;background:var(--hl);color:var(--warn);font-size:14px}#warn:empty{display:none}
-h2{font-size:15px;margin:18px 16px 8px}h2 span{font-weight:400;color:var(--dim);margin-left:6px}
-ul{list-style:none;margin:0 12px;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}li{padding:11px 14px;border-top:1px solid var(--line)}li:first-child{border-top:0}li.ours{background:var(--hl)}
-.r{display:flex;gap:10px;align-items:baseline}.r>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.n{font-variant-numeric:tabular-nums;white-space:nowrap}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-.sub{color:var(--dim);font-size:13px;margin-top:2px;overflow-wrap:anywhere}.empty{color:var(--dim);text-align:center}
-.tag{display:inline-block;font-size:12px;line-height:1.5;color:var(--acc);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:6px}.bar{height:6px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.bar.full i{background:var(--bad)}
-button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px}button.on{color:var(--acc);border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc)}
-#sf{position:fixed;inset:auto 0 calc(57px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);padding:8px 12px;display:grid;grid-template-columns:1fr auto;gap:8px}#sf div{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto}#sf div button{white-space:nowrap}#sf textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0;resize:none}
-nav{position:fixed;inset:auto 0 0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;border:0;background:none;border-radius:0;min-height:56px;padding:0;color:var(--dim);font-size:15px}nav button[aria-selected=true]{color:var(--acc);font-weight:600}
-</style></head><body>
-<div class="stats"><div><b id="p">–</b><span>总分</span></div><div><b id="g">–</b><span>启动后</span></div><div><b id="i">–</b><span>影响分</span></div><div><b id="k">–</b><span>排名</span></div></div>
-<div id="warn" role="status"></div><main></main><nav role="tablist"></nav>
-<script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');let S=null,tab='我们',skew=0,said='';
 let draft='',seen=0,composing=0;const TABS=['我们','聊天','新题','对手','系统'],now=()=>Date.now()/1000-skew,num=x=>Math.round(x||0).toLocaleString('zh-CN');
 const W={queued:'排队中',armed:'等合并',uploading:'上传中',uncertain:'核对中',uploaded:'核验中',running:'核验中',accepted:'通过',rejected:'被拒',superseded:'被抢先',closed:'题已关闭',failed:'上传失败',cancelled:'已取消'},C={accepted:'good',rejected:'bad',failed:'bad',superseded:'warn'};
@@ -55,4 +34,3 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 (async()=>{for(;;){if(document.hidden){await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}));continue}
  try{const r=await fetch('/api/state?lite=1&since='+(S?S.rev:-1));if(!r.ok)throw 0;S=await r.json();skew=Date.now()/1000-S.now;if(said=='连不上中心台')said='';draw();await new Promise(r=>setTimeout(r,2500))}catch(e){say('连不上中心台');await new Promise(r=>setTimeout(r,3000))}}})();
 setInterval(()=>document.querySelectorAll('[data-t]').forEach(e=>e.textContent=dur(now()-e.dataset.t)+'前'),1000);
-</script></body></html>

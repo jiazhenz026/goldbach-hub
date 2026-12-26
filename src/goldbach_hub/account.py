@@ -5,7 +5,7 @@ Both programs keep their own credentials. Nothing here reads, stores or returns 
 import json, os, re, shutil, subprocess, threading, time
 from pathlib import Path
 
-import leanrun
+from . import leanrun
 
 DEVICE = 'https://github.com/login/device'
 CODE = re.compile(r'\b[A-Z0-9]{4}-[A-Z0-9]{4}\b')

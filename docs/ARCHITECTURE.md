@@ -250,7 +250,7 @@ session 看题时会拿到：命题、说明、文件应放的路径、对手情
 **流程**
 
 1. **快照**：入队时复制一份证明包，之后 agent 再改文件不影响这次提交。
-2. **校验**：调用官方的检查程序（`hub/val.py`），命题以认领时存的模板为准；没过就重取一次模板再校验。是证明还是证伪，只看模板文件名，不从命题里猜。结果当场返回给 agent。
+2. **校验**：调用官方的检查程序（`hub/src/goldbach_hub/val.py`），命题以认领时存的模板为准；没过就重取一次模板再校验。是证明还是证伪，只看模板文件名，不从命题里猜。结果当场返回给 agent。
 3. **上传**：题仍开放且该台有配额就立即上传。用的是官方命令，它自己会再取一次模板并复查。
 4. **裁决**：由提交监视得出，通知提交它的 session。
 
@@ -354,7 +354,7 @@ session 看题时会拿到：命题、说明、文件应放的路径、对手情
 | **Kimi 桌面版** | 和 Claude 一样，后台运行 `gbhub wait`，退出后自动开始下一轮 | 在用，2026-12-26 实测通过。没装 skill，直接读 `hub/skill/` 里的文件。不用钩子：Kimi 的钩子最长只等 10 分钟，而且不能连续叫醒 |
 | **DeepSeek Harness** | 同样用 `gbhub wait` | 可以登录，**自动叫醒没有实测** |
 
-- **Stop 钩子的原理**（`hub/hook.py`）：agent 准备停下时，钩子去中心台等事件，等到了就把事件作为新指令交给它继续。等待期间不调用模型。
+- **Stop 钩子的原理**（`hub/src/goldbach_hub/hook.py`）：agent 准备停下时，钩子去中心台等事件，等到了就把事件作为新指令交给它继续。等待期间不调用模型。
 - 只有自己运行过 `gbhub signin` 的对话才会被留住，别的对话照常结束。
 - 钩子最长等约 5 小时 50 分，没事件就让对话空转一轮再接着等。中心台停了超过 2 分钟，钩子会放对话结束。
 
@@ -456,7 +456,7 @@ flowchart LR
 | `long.md` | 攻关的计划、记录和交接写法 | 攻关时 |
 
 - 原来的四份规则和 `agent-brief.md` 已合并进来。`notes/*-snipe-rules.md` 只保留各台特有的内容。
-- 装到各客户端的是副本，改完 `hub/skill/` 要在 `hub/` 下重跑 `python install.py cli claude codex antigravity`。
+- 装到各客户端的是副本，改完 `hub/skill/` 要在 `hub/` 下重跑 `python scripts/install.py cli claude codex antigravity`。
 - 主 session 派子 agent 时，只需写“按 goldbach-hub skill 做 <题号>”，不用再贴一大段模板。
 - 命令和文档一起改：测试会检查 `commands.md` 列出的命令和参数与 `gbhub` 实际一致。
 
@@ -543,7 +543,7 @@ flowchart LR
 
 **维护时注意**
 
-- 重启前在 `hub/` 下跑 `bash t.sh`，全部通过再重启。
+- 重启前在 `hub/` 下跑 `bash scripts/test.sh`，全部通过再重启。
 - 重启方法：向 `/api/quit` 发请求，桌面应用几秒内会自动拉起；之后用 `gbhub status` 确认。
 
 ---

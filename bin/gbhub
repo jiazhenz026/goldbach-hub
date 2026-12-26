@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-exec python -I -S "$(cygpath -m "$(dirname "${BASH_SOURCE[0]}")")/../gbhub.py" "$@"
+exec python -I -S "$(cygpath -m "$(dirname "${BASH_SOURCE[0]}")")/../src/goldbach_hub/gbhub.py" "$@"

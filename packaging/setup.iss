@@ -1,4 +1,4 @@
-; Built by package/build.sh. Installs only the desktop window; the hub, its data and its settings stay in the project folder.
+; Built by packaging/build.sh. Installs only the desktop window; the hub, its data and its settings stay in the project folder.
 
 [Setup]
 AppId={{6B0C5D0E-6E0B-4B5E-9B0B-60DBAC000001}
@@ -84,8 +84,8 @@ end;
 function NextButtonClick(Id: Integer): Boolean;
 begin
   Result := True;
-  if (Id = P.ID) and not (FileExists(HubDir + '\hubd.py') and FileExists(HubDir + '\config.json')) then begin
-    MsgBox('这个文件夹里没有中心台（缺 hubd.py 或 config.json）。', mbError, MB_OK);
+  if (Id = P.ID) and not (FileExists(HubDir + '\src\goldbach_hub\hubd.py') and FileExists(HubDir + '\config.example.json')) then begin
+    MsgBox('这个文件夹里没有中心台（缺 hubd.py 或 config.example.json）。', mbError, MB_OK);
     Result := False;
   end;
 end;

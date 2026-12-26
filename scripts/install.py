@@ -1,12 +1,12 @@
 """Install the gbhub command, the goldbach-hub skill and the wake-up hooks.
 
-usage: python install.py [cli] [claude] [codex] [antigravity] [--remove] [--home DIR]
+usage: python scripts/install.py [cli] [claude] [codex] [antigravity] [--remove] [--home DIR]
 Files that belong to someone else are never overwritten; settings files are backed up next to themselves first.
 """
 import json, os, shutil, sys, time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HUB = Path(__file__).resolve().parents[1]
 PY = Path(sys.base_prefix) / 'python.exe'
 MARK = '.goldbach-hub'
 SKILLS = {'claude': '.claude/skills', 'codex': '.codex/skills', 'antigravity': '.gemini/config/skills'}
@@ -31,7 +31,7 @@ def hook(home, client, remove):
     d = load(f)
     old = json.dumps(d, sort_keys=True)
     # cmd /c drops the outer quotes of a line that starts with one, so quote only where a space forces it.
-    parts = [f'"{p}"' if ' ' in str(p) else str(p) for p in (PY, HERE / 'hook.py')]
+    parts = [f'"{p}"' if ' ' in str(p) else str(p) for p in (PY, HUB / 'src/goldbach_hub/hook.py')]
     cmd = ('call ' if parts[0][0] == '"' else '') + f'{parts[0]} {parts[1]} {client}'
     if client == 'codex':
         ours = lambda g: any('hook.py' in h.get('command', '') and 'goldbach' in h.get('command', '') for h in g.get('hooks', []))  # noqa: E731
@@ -58,19 +58,19 @@ def skill(home, client, remove):
             return
         shutil.rmtree(to)
     if not remove:
-        shutil.copytree(HERE / 'skill', to)
+        shutil.copytree(HUB / 'skill', to)
         for f in to.glob('*.md'):
-            f.write_text(f.read_text(encoding='utf-8').replace('<项目目录>', HERE.parent.as_posix()), encoding='utf-8')
-        (to / MARK).write_text('installed by hub/install.py\n', encoding='utf-8')
+            f.write_text(f.read_text(encoding='utf-8').replace('<项目目录>', HUB.parent.as_posix()), encoding='utf-8')
+        (to / MARK).write_text('installed by hub/scripts/install.py\n', encoding='utf-8')
     print(('已移除 skill：' if remove else '已安装 skill：') + str(to))
 
 
 def cli(home, remove):
     d = home / '.local/bin'
-    for name, text in (('gbhub', f'#!/usr/bin/env bash\nexec "{HERE.as_posix()}/bin/gbhub" "$@"\n'),
-                       ('gbhub.cmd', f'@"{HERE}\\bin\\gbhub.cmd" %*\r\n')):
+    for name, text in (('gbhub', f'#!/usr/bin/env bash\nexec "{HUB.as_posix()}/bin/gbhub" "$@"\n'),
+                       ('gbhub.cmd', f'@"{HUB}\\bin\\gbhub.cmd" %*\r\n')):
         f = d / name
-        if f.exists() and str(HERE).replace('\\', '/') not in f.read_text(encoding='utf-8').replace('\\', '/'):
+        if f.exists() and str(HUB).replace('\\', '/') not in f.read_text(encoding='utf-8').replace('\\', '/'):
             print(f'跳过，不是本程序装的：{f}')
         elif remove:
             f.unlink(missing_ok=True)

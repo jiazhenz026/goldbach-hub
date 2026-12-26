@@ -7,12 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import account, build, phone  # noqa: E402
-from core import DEFAULTS, FINAL, Gateway, Hub, HubError, RateLimited, ago, rating  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from goldbach_hub import account, build, phone  # noqa: E402
+from goldbach_hub.core import DEFAULTS, FINAL, Gateway, Hub, HubError, RateLimited, ago, rating  # noqa: E402
+from goldbach_hub.paths import HUB, ROOT, config  # noqa: E402
 
-CFG = json.loads((HERE / 'config.json').read_text(encoding='utf-8'))
 STATE_WORD = {'queued': '排队中', 'armed': '等合并', 'uploading': '上传中', 'uncertain': '核对中', 'uploaded': '核验中', 'accepted': '已通过',
               'rejected': '被拒', 'superseded': '被抢先', 'closed': '题已关闭', 'failed': '上传失败', 'cancelled': '已取消'}
 
@@ -55,7 +54,7 @@ class Runner:
                 override = fn()
                 fails = 0
                 self.backoff[group] = max(15, self.backoff.get(group, 15) * 0.8)
-            except RateLimited as e:
+            except RateLimited:
                 pause = self.backoff.get(group, 15)
                 self.quiet[group] = time.time() + pause
                 if group == 'tasks':
@@ -144,7 +143,7 @@ class Runner:
                 ('提交', h.poll_subs, lambda: h.setting('subs_interval')),
                 ('排行榜', h.poll_rank, 120), ('题库同步', h.sync_step, 60), ('自己的提交', startup, 900),
                 ('认领', h.expire_claims, 60), ('认领核对', h.check_claimed, 3), ('备份', h.backup, 3600), ('心跳', h.heartbeat, 5),
-                ('旧队列导入', lambda: h.import_old(HERE.parent / 'scratch/monitor/other/submit-queue'), 5)]
+                ('旧队列导入', lambda: h.import_old(ROOT / 'scratch/monitor/other/submit-queue'), 5)]
         if h.account:
             jobs.insert(0, ('账号', h.account.check, 600))
         for n, f, i in jobs:
@@ -174,7 +173,7 @@ class Commands:
     def signin(self, a):
         self.h.signin(a['name'], a.get('client') or 'claude', a.get('model'), a.get('desks'), a.get('chain'),
                       a.get('min') or 0, a.get('harness'), a.get('min_expected') or 0)
-        return 0, f"已登录：{a['name']}，订阅 {'、'.join(a.get('desks') or []) or '无（只收自己认领题的动态）'}" + (f"，标价至少 {a['min']:g} 分" if a.get('min') else '') + (f"，预计实得至少 {a['min_expected']:g} 分" if a.get('min_expected') else '') + f"。\n下一步：" + ('直接结束本轮，有事件时会自动叫你' if a.get('client') in ('codex', 'antigravity') else f"在后台运行 gbhub wait {a['name']}"), None
+        return 0, f"已登录：{a['name']}，订阅 {'、'.join(a.get('desks') or []) or '无（只收自己认领题的动态）'}" + (f"，标价至少 {a['min']:g} 分" if a.get('min') else '') + (f"，预计实得至少 {a['min_expected']:g} 分" if a.get('min_expected') else '') + "。\n下一步：" + ('直接结束本轮，有事件时会自动叫你' if a.get('client') in ('codex', 'antigravity') else f"在后台运行 gbhub wait {a['name']}"), None
 
     def who(self, a):
         s = self.h.one('SELECT client FROM sessions WHERE name=?', a['name'])
@@ -204,7 +203,7 @@ class Commands:
             rows = [t for t in rows if t['desk'] in a['desks']]
         n = len(rows)
         lines = [f"{ago(t['opened_at'], self.h.clock())}前  " + self._row(t) for t in rows[:40]]
-        return 0, f'最近 2 小时 {n} 道新题' + (f'，显示最新 40 道' if n > 40 else '') + '\n' + '\n'.join(lines), None
+        return 0, f'最近 2 小时 {n} 道新题' + ('，显示最新 40 道' if n > 40 else '') + '\n' + '\n'.join(lines), None
 
     def find(self, a):
         rows, n = self.h.find(a.get('words') or [], a.get('desk'), a.get('min') or 0, a.get('untried'),
@@ -520,6 +519,10 @@ def lite(d):
         d['build']['failed'] = len(d['build']['failed'])
 
 
+STATIC = {'icon.png': 'image/png', 'manifest.json': 'application/manifest+json', 'index.css': 'text/css; charset=utf-8',
+          'index.js': 'text/javascript; charset=utf-8', 'phone.css': 'text/css; charset=utf-8', 'phone.js': 'text/javascript; charset=utf-8'}
+
+
 def make_server(hub, port, on_quit=lambda: None):
     cmds = Commands(hub)
 
@@ -552,7 +555,7 @@ def make_server(hub, port, on_quit=lambda: None):
             if host in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'):
                 return 'Tailscale-User-Login' not in self.headers and 'X-Forwarded-For' not in self.headers
             try:
-                p = json.loads((HERE / 'config.json').read_text(encoding='utf-8')).get('phone') or {}
+                p = json.loads((HUB / 'config.json').read_text(encoding='utf-8')).get('phone') or {}
             except (OSError, ValueError):
                 return False
             self.remote = bool(p.get('host') and p.get('login') and host == p['host'] and self.headers.get('Tailscale-User-Login') == p['login'])
@@ -563,11 +566,11 @@ def make_server(hub, port, on_quit=lambda: None):
                 return self.reply(403, {'error': 'host'})
             u = urllib.parse.urlparse(self.path)
             if u.path == '/m' or u.path == '/' and self.remote:
-                return self.reply(200, (HERE / 'phone.html').read_bytes(), 'text/html; charset=utf-8')
-            if u.path in ('/icon.png', '/manifest.json'):
-                return self.reply(200, (HERE / 'web' / u.path[1:]).read_bytes(), 'image/png' if u.path == '/icon.png' else 'application/manifest+json')
+                return self.reply(200, (HUB / 'web/phone.html').read_bytes(), 'text/html; charset=utf-8')
+            if u.path[1:] in STATIC:
+                return self.reply(200, (HUB / 'web' / u.path[1:]).read_bytes(), STATIC[u.path[1:]])
             if u.path == '/':
-                return self.reply(200, (HERE / 'ui.html').read_bytes(), 'text/html; charset=utf-8')
+                return self.reply(200, (HUB / 'web/index.html').read_bytes(), 'text/html; charset=utf-8')
             if u.path == '/api/ping':
                 return self.reply(200, {'hub': 'goldbach', 'pid': os.getpid()})
             if u.path == '/api/state':
@@ -631,8 +634,9 @@ def make_server(hub, port, on_quit=lambda: None):
 
 
 def main():
-    port = int(os.environ.get('GBHUB_PORT') or CFG['port'])
-    data = os.environ.get('GBHUB_DATA') or HERE / 'data'
+    cfg = config()
+    port = int(os.environ.get('GBHUB_PORT') or cfg['port'])
+    data = os.environ.get('GBHUB_DATA') or HUB / 'data'
     done = threading.Event()
     box = {}
     try:  # take the port before opening the database, so a second copy changes nothing
@@ -643,11 +647,11 @@ def main():
     except OSError:
         print('中心台已经在运行')
         return 3
-    hub = Hub(data, Gateway(), CFG.get('handle') or '')
-    hub.account = account.Account(hub, HERE / 'config.json')
+    hub = Hub(data, Gateway(), cfg.get('handle') or '')
+    hub.account = account.Account(hub, HUB / 'config.json')
     hub.gw.on_expired = hub.account.expired
     hub.slots, hub.repo = build.Slots(), build.Repo()
-    hub.builder = build.Builder(hub, hub.slots, HERE / 'olean')
+    hub.builder = build.Builder(hub, hub.slots, HUB / 'olean')
     srv = make_server(hub, port, done.set)
     box['run'] = Runner(hub)
     box['run'].start()

@@ -3,8 +3,9 @@ import json, os, re, shutil, subprocess, threading, time
 from hashlib import sha1, sha256
 from pathlib import Path
 
-import leanrun
-from core import ROOT, SITE, HubError  # noqa: F401
+from . import leanrun
+from .core import SITE, HubError  # noqa: F401
+from .paths import ROOT
 
 SLOT_DIR = ROOT / 'scratch/monitor/cm/yu/lean/.slots'  # shared with tools/tcheck.sh, so both respect one limit
 NSLOTS, KEEP_SNIPE, LONG_MIN, MIN_FREE = 14, 2, 2, 6
