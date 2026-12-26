@@ -198,6 +198,14 @@ class Closed(Base):
     def close(self, **k):
         next(t for t in self.gw.bank if t['id'] == self.a).update(status='closed', **k)
 
+    def test_a_closed_task_is_no_longer_shown_as_being_worked_on(self):
+        self.hub.take(self.a, 's1')
+        self.assertEqual([c['task_id'] for c in self.hub.state()['claims']], [self.a])
+        self.close(closed_reason='withdrawn')
+        self.hub.check_claimed()
+        self.assertEqual(self.hub.state()['claims'], [])
+        self.assertTrue(self.hub.one('SELECT 1 FROM claims'))  # kept for a while, so notes still work
+
     def test_claimant_is_told_once_with_the_reason(self):
         self.hub.take(self.a, 's1')
         self.inbox('s1')
@@ -1186,6 +1194,16 @@ class Server(Base):
             self.assertEqual(code, want, out)
             self.assertEqual(len(self.hub.q('SELECT * FROM queue')), int(want == 0))
         self.assertIn('[题目状态]', out)
+
+    def test_every_check_has_its_own_log(self):
+        d = self.tmp.name
+        with mock.patch('goldbach_hub.gbhub.os.getpid', side_effect=range(100, 200)):  # two agents, the same file and second
+            logs = [gbhub.new_log(d, d + '/lean/X.lean') for _ in range(2)]
+            self.assertNotEqual(*logs)
+            for _ in range(70):
+                Path(gbhub.new_log(d, d + '/lean/Y.lean')).write_text('')
+        self.assertLessEqual(len(os.listdir(d + '/logs')), 61)
+        self.assertRegex(Path(logs[0]).name, r'^X-.*\.log$')
 
     def test_a_broken_helper_does_not_leave_its_old_product(self):
         a = self.task(1)

@@ -1245,7 +1245,9 @@ class Hub:
         """Everything the window shows."""
         now = self.clock()
         cut = now - 7200
-        claims = {c['task_id']: c for c in self.q('SELECT * FROM claims')}
+        # A claim outlives its closed task by 10 minutes so the agent can finish its notes; nobody is working on it any more.
+        claims = {c['task_id']: c for c in self.q("""SELECT * FROM claims WHERE task_id NOT IN
+            (SELECT id FROM tasks WHERE status<>'open')""")}
         ratios = {}
         new = []
         for t in self.q('SELECT * FROM tasks WHERE opened_at>? AND full=1 ORDER BY opened_at DESC LIMIT 300', cut):
