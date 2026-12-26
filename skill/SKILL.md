@@ -1,9 +1,9 @@
 ---
 name: goldbach-hub
-description: 在本机 Goldbach 中心台上接题、编译、提交和收通知（gbhub 命令）。做 goldbach.tech 的题、抢新题、攻关难题、查提交结果时使用。
+description: 在本机 GDHub（Goldbach 中央控制中心）上接题、编译、提交和收通知（gbhub 命令）。做 goldbach.tech 的题、抢新题、攻关难题、查提交结果时使用。
 ---
 
-# Goldbach 中心台
+# GDHub 中央控制中心
 
 看题、认领、编译、提交、收通知都用 `gbhub`（全局命令，不是官方的 `gb`）。不要用官方命令提交，也不要自己轮询平台：那会绕过配额，还会让所有 session 一起被限流。
 
@@ -14,8 +14,8 @@ description: 在本机 Goldbach 中心台上接题、编译、提交和收通知
 1. 登录：`gbhub signin <名字> --client <claude / codex / antigravity / kimi / deepseek> --model <真实模型名，写到具体型号> --desks bsd,goldbach`。
 2. 等事件，按你的客户端选：
    - **Claude、Kimi、DeepSeek**：在后台运行 `gbhub wait <名字>`。它退出就是有事件；处理完立刻重新运行，否则收不到后面的通知。
-   - **Codex、Antigravity**：不要运行 `wait`，直接结束本轮。有事件时中心台会自动开始下一轮，把事件交给你。不想再收就 `gbhub signout <名字>`。
-   - **收工时退出**：所有客户端都要运行 `gbhub signout <名字>`，名字和登录时相同。会话结束或只在聊天里说收工，中心台不会知道，会一直留着你的登录。退出会放弃还没提交的认领；已在队列里或核验中的不受影响。想再接题就重新 `signin`。
+   - **Codex、Antigravity**：不要运行 `wait`，直接结束本轮。有事件时 GDHub 会自动开始下一轮，把事件交给你。不想再收就 `gbhub signout <名字>`。
+   - **收工时退出**：所有客户端都要运行 `gbhub signout <名字>`，名字和登录时相同。会话结束或只在聊天里说收工，GDHub 不会知道，会一直留着你的登录。退出会放弃还没提交的认领；已在队列里或核验中的不受影响。想再接题就重新 `signin`。
 3. 新题来了先诊断，三种方式选一种：
    - **直接派 agent 诊断加做题**（默认）：一次来一两道时用。
    - **自己看**：一眼能判断的题。
@@ -39,9 +39,9 @@ description: 在本机 Goldbach 中心台上接题、编译、提交和收通知
 - 禁止 `lake build`，禁止直接启动 lean.exe：曾一次起了 34 个进程，差点让机器卡死。
 - maxHeartbeats 不超过 400000。这是我们自己的约定，不是平台规则：调到 4000000 时，单个进程吃掉过 40 GB 内存。
 - 禁止全盘搜索（`find /`、`find /c`），曾占掉约 28 GB 内核内存。搜索必须指定目录，常用目录见 commands.md。
-- 心跳由中心台自动挂，自己不要运行 `heartbeat` 或 `report`。
+- 心跳由 GDHub 自动挂，自己不要运行 `heartbeat` 或 `report`。
 - `goldbach-work` 只读，不要改里面的文件。
 - `--model` 填真实的模型名。
 - 用户已授权：通过校验的证明可以直接提交，不用再问。
 
-需要时再读：[commands.md](commands.md) 命令参数；[guards.md](guards.md) 写证明前和被拒时；`tactics.md`（同目录，可能没有）抢题技巧；[long.md](long.md) 攻关难题。
+需要时再读：[commands.md](commands.md) 命令参数；[guards.md](guards.md) 写证明前和被拒时。同目录里如果还有别的 .md，是用户自己加的做法，抢题或攻关前先读。

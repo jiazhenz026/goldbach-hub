@@ -9,7 +9,7 @@ sys.path.insert(0, SRC)  # bin/gbhub starts Python isolated from the folder of t
 HUB = os.path.dirname(SRC)
 ROOT = os.path.dirname(HUB)
 R = ROOT.replace('\\', '/')
-DOWN = '中心台未运行。请让用户双击 hub/Goldbach中心台.vbs 启动，或运行 python hub/src/goldbach_hub/app.py'
+DOWN = 'GDHub 未运行。请让用户双击 hub/GDHub.vbs 启动，或运行 python hub/src/goldbach_hub/app.py'
 
 
 class Down(Exception):
@@ -32,7 +32,7 @@ def call(cmd, timeout=130, /, **a):
         c.request('POST', '/api/' + cmd, json.dumps(a), {'X-Gbhub': '1', 'Content-Type': 'application/json'})
         return json.loads(c.getresponse().read())
     except (OSError, http.client.HTTPException, ValueError) as e:
-        return {'code': 2, 'text': f'和中心台的连接中断，不确定命令是否已执行：{e}', 'data': None, 'lost': True}
+        return {'code': 2, 'text': f'和 GDHub 的连接中断，不确定命令是否已执行：{e}', 'data': None, 'lost': True}
     finally:
         c.close()
 
@@ -100,7 +100,7 @@ def wait_deps(f, base, kind):
         if not todo:
             return True
         if time.time() > end:
-            print('依赖还没编好，没有编译你的文件：' + '、'.join(todo) + '\n中心台正在优先编它们。先用 mock 继续写，过几分钟再运行一次 check。')
+            print('依赖还没编好，没有编译你的文件：' + '、'.join(todo) + '\nGDHub 正在优先编它们。先用 mock 继续写，过几分钟再运行一次 check。')
             return False
         if not said:
             print('等依赖编好：' + '、'.join(todo), flush=True)
@@ -179,6 +179,19 @@ def compile_here(f, path, args, log, kind, label):
             pass
 
 
+def new_log(base, f):
+    """A log for this run alone: agents compile side by side in one folder, and the verdict is read back from the log."""
+    d = os.path.join(base, 'logs')
+    os.makedirs(d, exist_ok=True)
+    old = sorted((x for x in os.scandir(d) if x.name.endswith('.log')), key=lambda x: x.stat().st_mtime)[:-60]
+    for x in old:
+        try:
+            os.remove(x.path)
+        except OSError:  # still being written
+            pass
+    return os.path.join(d, f'{os.path.basename(f)[:-5]}-{time.strftime("%m%d-%H%M%S")}-{os.getpid()}.log')
+
+
 def check(a):
     try:
         w = call('where', id=a.id)
@@ -186,7 +199,7 @@ def check(a):
             return show(w)
     except Down:
         if not a.file:
-            print(DOWN + '\n中心台没启动时，编译要写明文件：gbhub check <题号> <文件>')
+            print(DOWN + '\nGDHub 没启动时，编译要写明文件：gbhub check <题号> <文件>')
             return 4
         w = {'data': {'desk': '', 'dir': None, 'entry': None, 'kind': 'snipe'}}
     d = w['data']
@@ -199,7 +212,7 @@ def check(a):
     f = os.path.abspath(f)
     base = d['dir'] or os.path.dirname(f)
     own = os.path.join(base, 'olean').replace('\\', '/')
-    log = os.path.join(base, 'check.log')
+    log = new_log(base, f)
     args, o = [], None
     if a.olean:
         rel = os.path.relpath(f, os.path.join(base, 'lean'))
@@ -241,13 +254,13 @@ def check(a):
     n, errs = concise(out)
     hole = 'declaration uses' in out and 'sorry' in out
     good = rc == 0 and not n
-    print(f'编译{"通过" if good else "没过"}（{secs:.0f} 秒，含排队）' + (f'，{n} 处错误' if n else ''))
+    print(f'{os.path.basename(f)} 编译{"通过" if good else "没过"}（{secs:.0f} 秒，含排队）' + (f'，{n} 处错误' if n else ''))
     if not good and o and os.path.exists(o):  # the entry must not pass with the module as it was before the edit
         os.remove(o)
         print('这个模块以前编好的产物已删除')
     if not good:
         print({'timeout': '超过 60 分钟，已中止', 'memory': '超过 32 GB 内存上限，已中止'}.get(why) or errs or out[-2500:])
-        print(f'完整日志：{log}')
+    print(f'完整日志：{log}')
     if hole:
         print('还有 sorry，证明没有完成')
     try:
@@ -267,7 +280,7 @@ def check(a):
 
 
 def parser():
-    p = argparse.ArgumentParser(prog='gbhub', description='Goldbach 中心台命令行')
+    p = argparse.ArgumentParser(prog='gbhub', description='GDHub 命令行')
     s = p.add_subparsers(dest='cmd', required=True, metavar='命令')
 
     def add(name, help_, *args):
@@ -296,7 +309,7 @@ def parser():
         A('--force', **flag, help='接手别人的认领'), A('--refute', **flag, help='用证伪模板'), A('--bare', **flag, help='只认领，不建目录'))
     add('check', '编译', tid, A('file', nargs='?'), A('--submit', **flag, help='编译通过就提交'), A('--now', **flag, help='和 --submit 合用：不排队，马上上传'), A('--olean', **flag, help='编 helper 模块并保存产物'),
         A('--replace', **flag, help='被拒后重交'), ses)
-    add('build', '让中心台优先编好平台模块', A('mods', nargs='+', metavar='模块'), A('--retry', **flag, help='重试编译失败的模块'))
+    add('build', '让 GDHub 优先编好平台模块', A('mods', nargs='+', metavar='模块'), A('--retry', **flag, help='重试编译失败的模块'))
     add('submit', '校验并入队', tid, A('--bundle', help='默认用认领时的工作目录'), A('--replace', **flag, help='被拒后重交'),
         A('--now', **flag, help='不排队，马上上传'), A('--when', nargs='+', metavar='模块或题号', help='先备好，等这些模块都合并进主干就立刻上传'),
         A('--kind', choices=['prove', 'refute']), ses)

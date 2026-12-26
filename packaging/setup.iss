@@ -2,9 +2,9 @@
 
 [Setup]
 AppId={{6B0C5D0E-6E0B-4B5E-9B0B-60DBAC000001}
-AppName=Goldbach 中心台
+AppName=GDHub
 AppVersion={#AppVer}
-AppPublisher=Goldbach 中心台
+AppPublisher=GDHub
 DefaultDirName={localappdata}\Programs\GoldbachHub
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
@@ -13,7 +13,7 @@ OutputDir={#Out}
 OutputBaseFilename=GoldbachHub-Setup-{#AppVer}
 SetupIconFile=..\web\icon.ico
 UninstallDisplayIcon={app}\GoldbachHub.exe
-UninstallDisplayName=Goldbach 中心台
+UninstallDisplayName=GDHub
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -24,9 +24,13 @@ RedirectionGuard=no
 ShowLanguageDialog=no
 [Files]
 Source: "{#Dist}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+; the name before 1.4.0
+[InstallDelete]
+Type: files; Name: "{userprograms}\Goldbach 中心台.lnk"
+Type: files; Name: "{userdesktop}\Goldbach 中心台.lnk"
 [Icons]
-Name: "{userprograms}\Goldbach 中心台"; Filename: "{app}\GoldbachHub.exe"
-Name: "{userdesktop}\Goldbach 中心台"; Filename: "{app}\GoldbachHub.exe"; Tasks: desk
+Name: "{userprograms}\GDHub"; Filename: "{app}\GoldbachHub.exe"
+Name: "{userdesktop}\GDHub"; Filename: "{app}\GoldbachHub.exe"; Tasks: desk
 [Tasks]
 Name: desk; Description: "在桌面放一个快捷方式"
 [Run]
@@ -63,9 +67,9 @@ FinishedLabelNoIcons=已经装好。
 FinishedLabel=已经装好，可以从开始菜单打开。
 ClickFinish=点“完成”退出。
 StatusExtractFiles=正在解压文件...
-SetupAppRunningError=Goldbach 中心台正在运行。%n%n请先在托盘图标上点右键，选“退出中心台”，再点“确定”继续。
-UninstallAppRunningError=Goldbach 中心台正在运行。%n%n请先在托盘图标上点右键，选“退出中心台”，再点“确定”继续。
-ConfirmUninstall=要卸载 %1 吗？只删除这个窗口程序，项目文件夹里的中心台和数据都会保留。
+SetupAppRunningError=GDHub 正在运行。%n%n请先在托盘图标上点右键，选“退出 GDHub”，再点“确定”继续。
+UninstallAppRunningError=GDHub 正在运行。%n%n请先在托盘图标上点右键，选“退出 GDHub”，再点“确定”继续。
+ConfirmUninstall=要卸载 %1 吗？只删除这个窗口程序，项目文件夹里的 GDHub 和数据都会保留。
 UninstalledAll=%1 已卸载。
 [Code]
 var P: TInputDirWizardPage;
@@ -76,8 +80,8 @@ begin
 end;
 procedure InitializeWizard;
 begin
-  P := CreateInputDirPage(wpWelcome, '中心台在哪里', '选择项目里的 hub 文件夹',
-    '窗口程序会从这个文件夹启动中心台。数据和设置都留在那里，不会移动。', False, '');
+  P := CreateInputDirPage(wpWelcome, 'GDHub 在哪里', '选择项目里的 hub 文件夹',
+    '窗口程序会从这个文件夹启动 GDHub。数据和设置都留在那里，不会移动。', False, '');
   P.Add('');
   P.Values[0] := '{#Hub}';
 end;
@@ -85,7 +89,7 @@ function NextButtonClick(Id: Integer): Boolean;
 begin
   Result := True;
   if (Id = P.ID) and not (FileExists(HubDir + '\src\goldbach_hub\hubd.py') and FileExists(HubDir + '\config.example.json')) then begin
-    MsgBox('这个文件夹里没有中心台（缺 hubd.py 或 config.example.json）。', mbError, MB_OK);
+    MsgBox('这个文件夹里没有 GDHub（缺 hubd.py 或 config.example.json）。', mbError, MB_OK);
     Result := False;
   end;
 end;

@@ -288,7 +288,7 @@ class Commands:
         plan = '\n攻关题：先在工作目录写 PLAN.md，每完成一个模块用 gbhub note 记一次。' if a.get('long') else ''
         text = (f"已认领 {t['id']}\n工作目录：{wd}\n证明文件：{entry}\n{self.quota_line(t['desk'])}\n\n{self._show(t['id'])}{plan}"
                 + (f"\n\n写完后运行：gbhub check {t['id']} --submit" if self.h.setting('submit_enabled') else
-                   f"\n\n写完后运行：gbhub check {t['id']} --submit\n中心台现在暂停了上传：提交会留在队列里，恢复后自动上传"))
+                   f"\n\n写完后运行：gbhub check {t['id']} --submit\nGDHub 现在暂停了上传：提交会留在队列里，恢复后自动上传"))
         return 0, text, {'id': t['id'], 'dir': str(wd), 'entry': str(entry)}
 
     def where(self, a):
@@ -367,7 +367,7 @@ class Commands:
         elif e['urgent']:
             text = f"校验通过，不排队，正在上传。\n{self.h.rival_line(e['task_id'])}"
         if not self.h.setting('submit_enabled'):
-            text += '\n注意：中心台现在暂停了上传，这条会留在队列里，恢复后自动上传。'
+            text += '\n注意：GDHub 现在暂停了上传，这条会留在队列里，恢复后自动上传。'
         return 0, text, {'queue_id': qid}
 
     def status(self, a):
@@ -385,7 +385,7 @@ class Commands:
             head = [h.beat_line(), sync, f"认领 {len(cl)} 道"] + [f"  {c['task_id']}  {c['session']}  {ago(c['active'], h.clock())}前有活动" + ('  挂着心跳' if c['task_id'] == b else '') for c in cl]
         lines = [f"  #{r['id']} {r['task_id']} {STATE_WORD.get(r['state'], r['state'])}"
                  + (f" {int(r['awarded'] or 0)} 分" if r['state'] == 'accepted' else '') + (f"：{r['reason'].removeprefix('等合并：')}" if r['reason'] else '') for r in rows]
-        tail = ['中心台队列：'] + lines if lines else ['中心台队列里没有提交']
+        tail = ['GDHub 队列：'] + lines if lines else ['GDHub 队列里没有提交']
         mine = h.q("SELECT * FROM subs WHERE handle=? AND (?='' OR task_id=?) AND (?<>'' OR created_at>?) ORDER BY created_at DESC LIMIT 15",
                    h.handle, *[t['id'] if a.get('id') else ''] * 3, h.clock() - 86400)
         if mine and not a.get('session'):
@@ -588,14 +588,18 @@ def make_server(hub, port, on_quit=lambda: None):
                 return self.reply(200, d)
             self.reply(404, {'error': 'not found'})
 
+        def refuse(self, why):
+            self.close_connection = True
+            self.connection.settimeout(5)
+            self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 1 << 20))  # closing on unread data drops the answer
+            self.reply(403, {'error': why})
+
         def do_POST(self):
             # A web page cannot set this header cross-origin without a preflight, which this server never grants.
             if not self.host_ok() or self.headers.get('X-Gbhub') != '1':
-                self.close_connection = True  # the body was not read
-                return self.reply(403, {'error': 'forbidden'})
+                return self.refuse('forbidden')
             if self.remote and self.path not in ('/api/setting', '/api/queue_action', '/api/user_say'):
-                self.close_connection = True
-                return self.reply(403, {'error': 'not from the phone'})
+                return self.refuse('not from the phone')
             n = int(self.headers.get('Content-Length') or 0)
             if n > 1 << 20:
                 return self.reply(413, {'error': 'too large'})
@@ -603,7 +607,7 @@ def make_server(hub, port, on_quit=lambda: None):
             try:
                 a = json.loads(self.rfile.read(n) or b'{}')
                 if name == 'quit':
-                    self.reply(200, {'code': 0, 'text': '中心台正在退出'})
+                    self.reply(200, {'code': 0, 'text': 'GDHub 正在退出'})
                     return on_quit()
                 fn = getattr(cmds, name, None)
                 if name.startswith('_') or not callable(fn):
@@ -616,7 +620,7 @@ def make_server(hub, port, on_quit=lambda: None):
             except KeyError as e:
                 code, text, data = 2, f'缺少参数：{e}', None
             except Exception as e:
-                code, text, data = 2, f'中心台内部错误：{e}', None
+                code, text, data = 2, f'GDHub 内部错误：{e}', None
                 traceback.print_exc()
             try:
                 self.reply(200, {'code': code, 'text': text, 'data': data})
@@ -645,7 +649,7 @@ def main():
         probe.bind(('127.0.0.1', port))
         probe.close()
     except OSError:
-        print('中心台已经在运行')
+        print('GDHub 已经在运行')
         return 3
     hub = Hub(data, Gateway(), cfg.get('handle') or '')
     hub.account = account.Account(hub, HUB / 'config.json')
@@ -656,13 +660,14 @@ def main():
     box['run'] = Runner(hub)
     box['run'].start()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print(f'中心台已启动：http://127.0.0.1:{port}', flush=True)
+    print(f'GDHub 已启动：http://127.0.0.1:{port}', flush=True)
     try:
         while not done.wait(1):
             pass
     except KeyboardInterrupt:
         pass
     box['run'].stop.set()
+    hub.closing.set()
     hub.builder.closing.set()
     for s in list(hub.slots.held.values()):
         if s['stop']:

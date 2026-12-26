@@ -37,7 +37,7 @@ def hook(home, client, remove):
         ours = lambda g: any('hook.py' in h.get('command', '') and 'goldbach' in h.get('command', '') for h in g.get('hooks', []))  # noqa: E731
         stop = [g for g in d.setdefault('hooks', {}).get('Stop', []) if not ours(g)]
         if not remove:
-            stop.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 21600, 'statusMessage': '等 Goldbach 中心台的事件'}]})
+            stop.append({'hooks': [{'type': 'command', 'command': cmd, 'timeout': 21600, 'statusMessage': '等 GDHub 的事件'}]})
         d['hooks']['Stop'] = stop
         if not stop:
             del d['hooks']['Stop']

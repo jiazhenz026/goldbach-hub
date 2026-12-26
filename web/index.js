@@ -7,7 +7,7 @@ const now=()=>Date.now()/1000-skew;
 const dur=s=>{s=Math.max(0,s|0);return s<60?s+' 秒':s<7200?(s/60|0)+' 分钟':s<172800?(s/3600|0)+' 小时':(s/86400|0)+' 天'};
 const t=x=>`<span data-t="${x}">${dur(now()-x)}前</span>`,num=x=>Math.round(x||0).toLocaleString('zh-CN');
 const st=s=>`<span class="nw ${C[s]||''}">${W[s]||esc(s)}</span>`;
-async function cmd(name,a){try{const r=await(await fetch('/api/'+name,{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify(a||{})})).json();if(r.code)note(r.text);return r}catch(e){note('连不上中心台')}}
+async function cmd(name,a){try{const r=await(await fetch('/api/'+name,{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify(a||{})})).json();if(r.code)note(r.text);return r}catch(e){note('连不上 GDHub')}}
 let nt;function note(x){const b=$('#banner');b.textContent=x;b.className='on';clearTimeout(nt);nt=setTimeout(banner,8000)}
 function banner(){if(!S)return;const b=$('#banner'),m=[];if(!S.settings.submit_enabled)m.push('已暂停上传：提交会留在队列里。');
  if(S.account&&!S.account.ready)m.push('还没登录好，新题、提交和心跳都停着。到“账号”页登录。');
@@ -41,20 +41,20 @@ const phone=()=>{if(!P&&!pbusy)setTimeout(()=>loadP('status'));const b=(a,l)=>`<
  +step('2. 登录',P.signed_in?'<span class=good>已连接</span>':'<span class=warn>没有连接</span><span class=dim>在托盘的 Tailscale 图标里登录，免费账号就够</span>')
  +step('3. 手机访问',P.on?'<span class=good>已开启</span>':'<span class=dim>没有开启</span>',P.on?b('off','关闭'):P.installed&&P.signed_in?b('on','开启'):'')
  +(P.url?`<div class=flow><p>手机上打开这个网址：</p><p><b id=pu style="user-select:all;word-break:break-all">${esc(P.url)}</b></p><p><button data-copy="pu">复制网址</button></p></div>`:''))
- +`</div></section><section><h2>手机上</h2><div class=pad><ol style="margin:0;padding-left:20px;line-height:1.9"><li>在应用商店安装 Tailscale，用<b>和电脑同一个账号</b>登录，打开连接开关。</li><li>用手机浏览器打开左边的网址。第一次可能要等几秒。</li><li>添加到主屏幕，以后像应用一样打开。iPhone：Safari 的分享按钮，选“添加到主屏幕”。安卓：Chrome 菜单，选“添加到主屏幕”。</li></ol><p><b>打不开时</b></p><ul style="margin:0;padding-left:20px;line-height:1.9"><li>看手机上的 Tailscale 是不是已连接。它和其他 VPN 通常不能同时开。</li><li>电脑要开着、没有睡眠，中心台要在运行。</li><li>显示 403：手机登录的不是同一个 Tailscale 账号。</li></ul><p class=dim>手机上能看状态、聊天、改开关、置顶或取消提交，不能登录账号，也不能认领题目。</p></div></section>`};
+ +`</div></section><section><h2>手机上</h2><div class=pad><ol style="margin:0;padding-left:20px;line-height:1.9"><li>在应用商店安装 Tailscale，用<b>和电脑同一个账号</b>登录，打开连接开关。</li><li>用手机浏览器打开左边的网址。第一次可能要等几秒。</li><li>添加到主屏幕，以后像应用一样打开。iPhone：Safari 的分享按钮，选“添加到主屏幕”。安卓：Chrome 菜单，选“添加到主屏幕”。</li></ol><p><b>打不开时</b></p><ul style="margin:0;padding-left:20px;line-height:1.9"><li>看手机上的 Tailscale 是不是已连接。它和其他 VPN 通常不能同时开。</li><li>电脑要开着、没有睡眠，GDHub 要在运行。</li><li>显示 403：手机登录的不是同一个 Tailscale 账号。</li></ul><p class=dim>手机上能看状态、聊天、改开关、置顶或取消提交，不能登录账号，也不能认领题目。</p></div></section>`};
 const act2=(a,l)=>`<button data-acc="${a}">${l}</button>`;
 const login=()=>{const a=S.account;if(!a)return'';const miss=a.tools.filter(x=>!x.ok),f=a.flow,yes=x=>`<span class=good>${x}</span>`,no=x=>`<span class=warn>${x}</span>`;
  const step=(n,s,b)=>`<div class=step><b>${n}</b>${s}${b||''}</div>`;
- return`<section><h2>登录<span>由官方命令完成，中心台不接触你的密码和令牌</span></h2><div class=pad>`
+ return`<section><h2>登录<span>由官方命令完成，GDHub 不接触你的密码和令牌</span></h2><div class=pad>`
  +step('1. 所需软件',!a.tools.length?'<span>正在检查</span>':miss.length?`<span class=warn>缺 ${miss.map(x=>`<a href="${x.url}" target=_blank>${esc(x.name)}</a>`).join('、')}，点名字打开下载页</span>`:yes('都已安装'),act2('check','重新检查'))
  +step('2. GitHub',a.github?yes('已登录：'+esc(a.github)):a.github===''?no('没有登录'):'<span class=dim>还没查到</span>',act2('github',a.github?'换账号':'登录'))
- +(a.other?step('',no(`中心台现在用的是 ${esc(a.handle)}`),act2('use','改用 '+esc(a.github))):'')
+ +(a.other?step('',no(`GDHub 现在用的是 ${esc(a.handle)}`),act2('use','改用 '+esc(a.github))):'')
  +step('3. Goldbach 平台',a.platform?yes('已授权'):a.platform===false?no('没有授权或已过期'):'<span class=dim>还没查到</span>',act2('platform',a.platform?'重新授权':'授权'))
  +(f?`<div class=flow><b>${f.step=='github'?'登录 GitHub':'授权 Goldbach 平台'}</b>`+(f.error?`<p class=bad>没有成功：${esc(f.error)}</p>${act2(f.step,'再试一次')} ${act2('cancel','关闭')}`
   :f.code?`<p>打开 GitHub，输入这个码，然后点同意：</p><p class=code id=cd>${esc(f.code)}</p><p><button data-copy="cd">复制</button> <a href="${esc(f.url)}" target=_blank>打开 GitHub</a> ${act2('cancel','取消')}</p><p class=dim>同意后这里会自动更新。</p>`:`<p>正在获取验证码</p>${act2('cancel','取消')}`)+'</div>':'')
  +(a.ready&&!f?'<p class=good>登录完成。接下来在右边接入 agent。</p>':'')+'</div></section>'};
 const J={n:'snipe-1',c:'claude',d:'all',m:0};
-const brief=()=>{const q=J.c=='codex'||J.c=='antigravity',d=J.d.trim();return `你可以用这台电脑上的 Goldbach 中心台接题、编译、提交和收通知，命令是 gbhub。\n1. 先读 goldbach-hub skill。如果没有这个 skill，运行 gbhub --help 看用法。\n2. 登录：gbhub signin ${J.n.trim()||'snipe-1'} --client ${J.c} --model <你的真实模型名>${d?' --desks '+d:''}${+J.m?' --min '+(+J.m):''}\n3. ${q?'登录后直接结束本轮，有新题或裁决时会自动叫你。':'在后台运行 gbhub wait '+(J.n.trim()||'snipe-1')+'，它退出就是有事件，处理完马上重新运行。'}\n4. 收到新题后自己判断要不要做。要做就 gbhub take，证明写好后 gbhub check <题号> --submit。\n5. 不要用官方命令提交，也不要自己轮询平台。收工时运行 gbhub signout ${J.n.trim()||'snipe-1'}。`};
+const brief=()=>{const q=J.c=='codex'||J.c=='antigravity',d=J.d.trim();return `你可以用这台电脑上的 GDHub 接题、编译、提交和收通知，命令是 gbhub。\n1. 先读 goldbach-hub skill。如果没有这个 skill，运行 gbhub --help 看用法。\n2. 了解 Our Goldbach 平台：读官方说明 https://github.com/Goldbach-Proofs/goldbach-proofs-cli/blob/main/README.zh-CN.md 。只用来了解平台和规则，操作一律用 gbhub。\n3. 登录：gbhub signin ${J.n.trim()||'snipe-1'} --client ${J.c} --model <你的真实模型名>${d?' --desks '+d:''}${+J.m?' --min '+(+J.m):''}\n4. ${q?'登录后直接结束本轮，有新题或裁决时会自动叫你。':'在后台运行 gbhub wait '+(J.n.trim()||'snipe-1')+'，它退出就是有事件，处理完马上重新运行。'}\n5. 收到新题后自己判断要不要做。要做就 gbhub take，证明写好后 gbhub check <题号> --submit。\n6. 不要用官方命令提交，也不要自己轮询平台。收工时运行 gbhub signout ${J.n.trim()||'snipe-1'}。`};
 const join=()=>`<section><h2>接入 agent<span>填好后复制，发给 agent</span></h2><div class=pad><form id=jf class=form><label for=jn>名字</label><input id=jn value="${esc(J.n)}"><label for=jc>客户端</label><select id=jc>${[['claude','Claude Code'],['codex','Codex'],['antigravity','Antigravity'],['kimi','Kimi'],['deepseek','DeepSeek Harness'],['other','其他']].map(([v,l])=>`<option value=${v} ${v==J.c?'selected':''}>${l}</option>`).join('')}</select><label for=jd>接哪些台</label><input id=jd value="${esc(J.d)}" title="逗号分隔。all 是全部；all,-goldbach 是除它以外；留空只收自己的题"><label for=jm>最低标价</label><input id=jm type=number min=0 value="${esc(J.m)}"></form><pre id=jp>${esc(brief())}</pre><button data-copy="jp">复制提示词</button></div></section>`;
 const K={snipe:'抢题',long:'攻关',prebuild:'预编译',old:'旧脚本'};
 const slots=()=>{const x=S.slots;if(!x)return box('编译槽','','',[],'编译调度没有启动');return box('编译槽',`空 ${x.free}/${x.total}，空闲内存 ${x.gb} GB，提交额度剩 ${x.commit} GB`,'<th>类型</th><th>在编</th><th class=n>已用</th>',[...x.running.map(r=>`<tr><td class=nw>${K[r.kind]||esc(r.kind)}</td><td class=id>${esc(r.label)}</td><td class="n">${r.secs?dur(r.secs):''}</td></tr>`),...x.waiting.map(r=>`<tr><td class="nw warn">${K[r.kind]}，等槽</td><td class=id>${esc(r.label)}</td><td class=n>${dur(r.secs)}</td></tr>`)],'现在没有编译')};
@@ -70,7 +70,7 @@ function draw(){if(!S)return;if(S.account){$('#ac').textContent=S.account.ready?
  if(tab=='session'||tab=='健康'||tab=='编译'||tab=='账号'||tab=='手机')m.style.gridTemplateRows='1fr';else m.style.gridTemplateRows='';m.innerHTML=V[tab]();document.querySelectorAll('[data-k]').forEach(e=>e.scrollTop=pos[e.dataset.k]||0);
  if(tab=='聊天'){const c=$('[data-k=chat]'),last=S.messages.at(-1)?.id||0;if(pos.chat==null||last!=seen)c.scrollTop=1e9;seen=last;if(caret){const x=$('#sx');x.focus();x.setSelectionRange(...caret)}}}
 let composing=0;
-async function loop(){for(;;){try{const r=await fetch('/api/state?since='+(S?S.rev:-1));S=await r.json();skew=Date.now()/1000-S.now;draw();await new Promise(r=>setTimeout(r,700))}catch(e){note('中心台没有响应，正在重连');await new Promise(r=>setTimeout(r,2000))}}}
+async function loop(){for(;;){try{const r=await fetch('/api/state?since='+(S?S.rev:-1));S=await r.json();skew=Date.now()/1000-S.now;draw();await new Promise(r=>setTimeout(r,700))}catch(e){note('GDHub 没有响应，正在重连');await new Promise(r=>setTimeout(r,2000))}}}
 $('nav').onclick=e=>{if(e.target.role=='tab'||e.target.getAttribute('role')=='tab'){tab=e.target.textContent;draw()}};
 document.addEventListener('click',e=>{if(e.target.id=='pb'||e.target.id=='pr')cmd('setting',{key:'prebuild',value:S.settings.prebuild?0:1});if(e.target.id=='nf')cmd('setting',{key:'notify',value:S.settings.notify?0:1});const a=e.target.dataset?.act;if(a&&(a!='cancel'||confirm('取消这条提交？')))cmd('queue_action',{action:a,queue_id:+e.target.dataset.id})});
 document.addEventListener('input',e=>{const k={jn:'n',jc:'c',jd:'d',jm:'m'}[e.target.id];if(k){J[k]=e.target.value;$('#jp').textContent=brief()}});
@@ -86,5 +86,5 @@ document.addEventListener('submit',e=>{if(e.target.id=='sf'||e.target.id=='jf'){
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,r=await cmd('find',{words:f.w.value.split(/\s+/).filter(Boolean),desk:f.desk.value||null,min:+f.min.value||0,untried:f.un.checked,rarity:f.rar.value?[f.rar.value]:null,sort:f.so.value,limit:100});if(r&&!r.code){found=r.text;$('pre').textContent=found}});
 for(const[i,k]of[['#ti','tasks_interval'],['#si','subs_interval']])$(i).onchange=async e=>{await cmd('setting',{key:k,value:e.target.value});e.target.blur()};
 $('#hb').onclick=()=>cmd('setting',{key:'heartbeat',value:S.settings.heartbeat?0:1});
-$('#sw').onclick=()=>{const on=!S.settings.submit_enabled;if(!on||confirm('开启后，中心台会用你的账号自动上传队列里的证明。旧提交队列必须已经停掉。确定开启？'))cmd('setting',{key:'submit_enabled',value:on?1:0})};
+$('#sw').onclick=()=>{const on=!S.settings.submit_enabled;if(!on||confirm('开启后，GDHub 会用你的账号自动上传队列里的证明。旧提交队列必须已经停掉。确定开启？'))cmd('setting',{key:'submit_enabled',value:on?1:0})};
 setInterval(()=>document.querySelectorAll('[data-t]').forEach(e=>e.textContent=dur(now()-e.dataset.t)+'前'),1000);loop();
