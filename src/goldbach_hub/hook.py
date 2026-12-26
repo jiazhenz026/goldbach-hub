@@ -51,8 +51,8 @@ def main(client):
         if r['code']:  # signed out while waiting
             return None
         if r['text']:
-            return f'Goldbach 中心台的事件（session {name}）：\n{r["text"]}\n\n处理完后直接结束本轮。有新事件时中心台会再叫你，不用运行 gbhub wait。'
-    return f'Goldbach 中心台：session {name} 这段时间没有新事件。不用做任何事，直接结束本轮，就会继续等。'
+            return f'GDHub 的事件（session {name}）：\n{r["text"]}\n\n处理完后直接结束本轮。有新事件时 GDHub 会再叫你，不用运行 gbhub wait。'
+    return f'GDHub：session {name} 这段时间没有新事件。不用做任何事，直接结束本轮，就会继续等。'
 
 
 if __name__ == '__main__':

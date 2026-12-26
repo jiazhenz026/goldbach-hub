@@ -80,7 +80,7 @@ class Gateway:
         """The official command starts a GitHub sign-in by itself when the pass runs out. Say so instead of timing out again and again."""
         if 'github.com/login/device' in (err or '') and self.on_expired:
             self.on_expired()
-            raise RuntimeError('平台授权已过期，请在中心台的“账号”页重新授权')
+            raise RuntimeError('平台授权已过期，请在 GDHub 的“账号”页重新授权')
 
     def tasks(self, status, sort, limit, offset=0, desk=None):
         a = ['v3', 'tasks', '--status', status, '--sort', sort, '--limit', str(limit), '--offset', str(offset), '--json']

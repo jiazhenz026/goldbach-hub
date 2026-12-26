@@ -1,1 +1,1 @@
-{"name": "Goldbach 中心台", "short_name": "Goldbach", "start_url": "/", "display": "standalone", "background_color": "#14171c", "theme_color": "#14171c", "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png"}]}
+{"name": "GDHub", "short_name": "GDHub", "start_url": "/", "display": "standalone", "background_color": "#14171c", "theme_color": "#14171c", "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png"}]}
