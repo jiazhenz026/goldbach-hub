@@ -162,6 +162,9 @@ def _text(v):
 
 
 AGAIN = (20, 40, 60, 120, 180)  # measured 2026-12-25: the list of importable modules lagged a merge by up to 448 s
+RESEND = (1, 1, 2, 3, 5, 8, 13, 20)  # seconds between tries while the platform is failing; a rival may be waiting for the same merge
+TRANSIENT = re.compile(r'time[d ]*out|connection|could not reach|\b50[0-9]\b', re.I)
+NOT_SENT = re.compile(r'Desk prepare-task failed \(\d+\)')  # the first step: the proof itself has not left yet
 RARITY = ('N', 'R', 'SR', 'SSR', 'UR')
 ALIAS = dict({k: 'battle_rating.dims.' + k for k in 'MLIET'}, rarity='battle_rating.rarity', power='battle_rating.power')
 SORTS = {'points': lambda t: -t['pts'], 'new': lambda t: -(t['opened_at'] or 0), 'power': lambda t: -(rating(t).get('power') or 0),
@@ -180,6 +183,7 @@ class Hub:
         self.gw, self.handle, self.clock = gateway, handle, clock
         self.validator = validator or validate_bundle
         self.workdir = Path(workdir or ROOT / 'scratch' / 'hub')
+        self.closing = threading.Event()  # set by the daemon when it stops
         self.lock = threading.RLock()
         self.cv = threading.Condition(self.lock)
         self.rev = 0
@@ -1129,11 +1133,22 @@ class Hub:
             return state
         # No prepare call here: submit-gap fetches the task itself and refuses a closed one, and each request can take 20 s.
         try:
-            rc, out, err = self.gw.submit(e['snap'], e['task_id'], e['desk'], e['kind'], e['model'], e['harness'], e['replace_'])
+            for wait in (*RESEND, None):
+                rc, out, err = self.gw.submit(e['snap'], e['task_id'], e['desk'], e['kind'], e['model'], e['harness'], e['replace_'])
+                txt = out + err
+                # Sending the same snapshot again is safe: the official command keeps its receipt next to it, and the platform
+                # answers `already_received`. Only a replacement gets a new receipt, so that is repeated only if nothing was sent.
+                if (not rc or wait is None or not TRANSIENT.search(txt) or '429' in txt or 'task_closed' in txt
+                        or e['replace_'] and not NOT_SENT.search(txt)):
+                    break
+                self.x("UPDATE queue SET reason=? WHERE id=? AND state='uploading'", f'平台出错，{wait} 秒后再试：{txt.strip()[-200:]}', e['id'])
+                self.bump()
+                if self.closing.wait(wait) or not self.setting('submit_enabled') or not self.one(
+                        "SELECT 1 FROM queue WHERE id=? AND state='uploading'", e['id']):  # the feed already shows it
+                    break
         except Exception as ex:  # timeout or killed: it may have arrived
             self.x('UPDATE queue SET polls=0 WHERE id=?', e['id'])
             return back('uncertain', f'上传没有返回结果，正在核对：{ex}')
-        txt = out + err
         if 'network_submission_limit' in txt or (rc and '429' in txt):
             self.desk_wait[e['desk']] = self.clock() + PROBE
             self.x('UPDATE queue SET tries=tries-1 WHERE id=?', e['id'])  # a full quota is not a failed attempt
@@ -1143,7 +1158,9 @@ class Hub:
             return back('closed', '上传时题目已关闭')
         if rc:
             tail = txt.strip()[-400:]
-            if re.search(r'time[d ]*out|connection|50[0-9]', txt, re.I):
+            if TRANSIENT.search(txt) and NOT_SENT.search(txt):
+                return back('queued', '平台一直出错，证明还没发出去，10 秒后再试：' + tail, 10)
+            if TRANSIENT.search(txt):
                 self.x('UPDATE queue SET polls=0 WHERE id=?', e['id'])
                 return back('uncertain', '上传出错，正在核对是否已收下：' + tail)
             if e['wait_for'] and 'allowed' in txt and e['tries'] < 45:  # not listed yet; a refused upload costs no quota
