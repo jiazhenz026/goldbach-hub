@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from goldbach_hub import account, build, phone  # noqa: E402
-from goldbach_hub.core import DEFAULTS, FINAL, Gateway, Hub, HubError, RateLimited, ago, rating  # noqa: E402
+from goldbach_hub.core import DEFAULTS, FINAL, MARK, Gateway, Hub, HubError, RateLimited, ago, rating  # noqa: E402
 from goldbach_hub.paths import HUB, ROOT, config  # noqa: E402
 
 STATE_WORD = {'queued': '排队中', 'armed': '等合并', 'uploading': '上传中', 'uncertain': '核对中', 'uploaded': '核验中', 'accepted': '已通过',
@@ -204,6 +204,17 @@ class Commands:
         n = len(rows)
         lines = [f"{ago(t['opened_at'], self.h.clock())}前  " + self._row(t) for t in rows[:40]]
         return 0, f'最近 2 小时 {n} 道新题' + ('，显示最新 40 道' if n > 40 else '') + '\n' + '\n'.join(lines), None
+
+    def rising(self, a):
+        now, hours = self.h.clock(), max(1, min(float(a.get('hours') or 24), 240))
+        out = []
+        for name, rows, when in zip((f'最近 {hours:g} 小时涨过 {MARK} 分', f'{hours:g} 小时内将到 {MARK} 分'), self.h.rising(hours),
+                                    (lambda x: ago(x['at'], now) + '前', lambda x: ago(now, x["at"]) + "后"), strict=True):
+            rows = [x for x in rows if not a.get('desks') or x['desk'] in a['desks']]
+            out.append(f'{name}：{len(rows)} 道' + ('，显示前 60 道' if len(rows) > 60 else ''))
+            out += [f"  {when(x)}  {x['id']}  {x['points']} 分  {x['rarity'] or ''} {x['power'] or ''}" + (f"  {x['claim']} 在做" if x['claim'] else '')
+                    + ('  对手核验中' if x['rival'] else '') for x in rows[:60]]
+        return 0, '\n'.join(out), None
 
     def find(self, a):
         rows, n = self.h.find(a.get('words') or [], a.get('desk'), a.get('min') or 0, a.get('untried'),
@@ -516,6 +527,7 @@ def lite(d):
     d['events'] = d['events'][:40]
     d['messages'] = d['messages'][-50:]
     d.pop('account', None)  # signing in happens at the computer only
+    d.pop('rising', None)
     if d.get('build'):
         d['build']['failed'] = len(d['build']['failed'])
 

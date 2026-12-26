@@ -3,7 +3,7 @@
 No network or threads are started here; hubd.py drives these methods. The Gateway is injected so tests can
 replace it. Uploads happen only when the setting submit_enabled is 1 (it is 0 by default).
 """
-import gzip, json, os, re, shutil, sqlite3, statistics, subprocess, sys, threading, time, urllib.error, urllib.request
+import functools, gzip, json, os, re, shutil, sqlite3, statistics, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 from . import leanrun
 from .paths import ROOT
@@ -18,6 +18,8 @@ DEFAULTS = {'tasks_interval': 10, 'subs_interval': 10, 'submit_enabled': 0, 'quo
             'high_quantile': 0.75, 'heartbeat': 1, 'prebuild': 0, 'notify': 1}
 LIMITS = {'tasks_interval': (10, 1200), 'subs_interval': (10, 1200), 'submit_enabled': (0, 1), 'quota': (1, 100),
           'reserve': (0, 50), 'high_quantile': (0, 1), 'heartbeat': (0, 1), 'prebuild': (0, 1), 'notify': (0, 1)}
+GROW = 180  # seconds per point: what an open task gains on the platform
+MARK = 1000  # past 20,000 points in total, only tasks worth this much still pay
 RANK_PAGE = 12  # the site refuses other sizes
 ALL_EVERY, SAY_MAX = 600, 20  # an agent may use @all once per 10 minutes and post 20 messages in that time
 HARNESS = {'claude': 'claude-code', 'codex': 'codex', 'antigravity': 'antigravity', 'kimi': 'kimi-code', 'deepseek': 'deepseek-harness'}
@@ -183,6 +185,7 @@ class Hub:
         self.gw, self.handle, self.clock = gateway, handle, clock
         self.validator = validator or validate_bundle
         self.workdir = Path(workdir or ROOT / 'scratch' / 'hub')
+        self._rising = (0, ([], []))
         self.closing = threading.Event()  # set by the daemon when it stops
         self.lock = threading.RLock()
         self.cv = threading.Condition(self.lock)
@@ -271,7 +274,7 @@ class Hub:
             return int(t['points'])
         if not t.get('opened_at'):
             return int(t.get('points') or t.get('points_base') or 0)
-        return int((t['points_base'] or 0) + max(0, (at or self.clock()) - t['opened_at']) / 180)
+        return int((t['points_base'] or 0) + max(0, (at or self.clock()) - t['opened_at']) / GROW)
 
     def ratio(self, desk):
         """Our own recent awarded/listed ratio on this desk: the platform discounts per account and desk."""
@@ -1255,6 +1258,19 @@ class Hub:
         rows = sorted((t for t in rows if t['pts'] >= min_points), key=SORTS[sort])
         return rows[:limit], len(rows)
 
+    def rising(self, hours=24):
+        """Open tasks that started below MARK: those that grew past it in the last hours, and those that will in the next. `at` is when."""
+        now, out, ratio = self.clock(), [], functools.lru_cache(None)(self.ratio)
+        rivals = {r['task_id'] for r in self.q("SELECT task_id FROM subs WHERE handle<>? AND state NOT IN ('accepted','rejected','superseded')", self.handle)}
+        claims = {c['task_id']: c['session'] for c in self.q('SELECT task_id,session FROM claims')}
+        for t in self.q("""SELECT *, opened_at+(?-points_base)*? at FROM tasks WHERE status='open' AND opened_at>0 AND points_base<?
+                AND opened_at+(?-points_base)*? BETWEEN ? AND ? ORDER BY at""", MARK, GROW, MARK, MARK, GROW, now - hours * 3600, now + hours * 3600):
+            p = self.points(t)
+            out.append(dict(id=t['id'], desk=t['desk'], points=p, expect=int(p * ratio(t['desk'])), at=t['at'], plain=t['plain'][:300],
+                            rarity=rating(t).get('rarity'), power=rating(t).get('power'),
+                            claim=claims.get(t['id']), rival=t['id'] in rivals))
+        return [x for x in out if x['at'] <= now][::-1], [x for x in out if x['at'] > now]
+
     def state(self):
         """Everything the window shows."""
         now = self.clock()
@@ -1262,11 +1278,13 @@ class Hub:
         # A claim outlives its closed task by 10 minutes so the agent can finish its notes; nobody is working on it any more.
         claims = {c['task_id']: c for c in self.q("""SELECT * FROM claims WHERE task_id NOT IN
             (SELECT id FROM tasks WHERE status<>'open')""")}
-        ratios = {}
+        ratio = functools.lru_cache(None)(self.ratio)
+        if not 0 <= now - self._rising[0] < 30:  # the lists change slowly and the window asks all the time
+            self._rising = (now, self.rising())
         new = []
         for t in self.q('SELECT * FROM tasks WHERE opened_at>? AND full=1 ORDER BY opened_at DESC LIMIT 300', cut):
             p = self.points(t)
-            r = ratios.setdefault(t['desk'], self.ratio(t['desk']))
+            r = ratio(t['desk'])
             new.append(dict(id=t['id'], desk=t['desk'], status=t['status'], points=p, expect=int(p * r), opened=t['opened_at'],
                             claim=claims.get(t['id'], {}).get('session'), author=t['author'], plain=t['plain'][:300],
                             rarity=rating(t).get('rarity'), power=rating(t).get('power')))
@@ -1295,7 +1313,7 @@ class Hub:
                     settings={k: self.setting(k) for k in DEFAULTS}, health=self.health, sync=self.kv('sync'),
                     beat=self.kv('beat'), subs_gap=self.kv('subs_gap'), score=sc[0] if sc else None,
                     gained=dict(points=gained['p'], n=gained['n'], impact=(sc[0]['impact'] - base['impact']) if sc and base else 0),
-                    new=new, pending=[s for s in subs if s['state'] not in FINAL],
+                    new=new, rising=self._rising[1], pending=[s for s in subs if s['state'] not in FINAL],
                     done=sorted((s for s in subs if s['state'] in FINAL), key=lambda s: -(s['finished_at'] or 0))[:300],
                     queue=q, recent=busy, bank=bank,
                     quota=[dict(desk=d, used=len(self.usage(d)), next=self.next_slot(d), ratio=self.ratio(d)) for d in desks],

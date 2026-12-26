@@ -931,6 +931,19 @@ class Chat(Base):
         self.assertIn('看一下', self.inbox('s1')[-1][1])  # still delivered in full
         self.assertNotIn('未读消息', note())
 
+    def test_tasks_growing_past_the_mark(self):
+        h = 3600
+        passed, soon, big, old = self.task(1, 900, age=6 * h), self.task(2, 900, age=4 * h), self.task(3, 1500), self.task(4, 900, age=60 * h)
+        self.ready()
+        up, down = self.hub.rising()
+        self.assertEqual([x['id'] for x in up], [passed])  # 100 points take 5 hours
+        self.assertEqual([x['id'] for x in down], [soon])
+        self.assertEqual((up[0]['points'], round(self.now - up[0]['at']), round(down[0]['at'] - self.now)), (1020, h, h))
+        self.assertEqual([[x['id'] for x in r] for r in self.hub.state()['rising']], [[passed], [soon]])
+        text = hubd.Commands(self.hub).rising({'hours': 100})[1]
+        self.assertIn(old, text)
+        self.assertNotIn(big, text)
+
     def test_names(self):
         for n in ('hard', 'hard-2', '抢题'):
             self.hub.signin(n, 'claude', 'm', [], False, 0)

@@ -13,6 +13,7 @@
 | `gbhub wait <名字>` | | 等事件，有事打印并退出，要放在后台运行 |
 | `gbhub listen <名字>` | | 持续打印事件，不退出 |
 | `gbhub new` | `--desks` | 最近 2 小时的新题 |
+| `gbhub rising` | `--hours` 默认 24；`--desks` | 发布时不到 1000 分、现在刚涨过或快涨到 1000 分的题 |
 | `gbhub find <关键词...>` | `--desk` `--min` `--rarity` 等级；`--where` 任意字段；`--sort` points / new / power / easy；`--untried` 只看没人做过的；`--all` 包括已关闭的；`--limit` | 搜全题库，见下面“查题” |
 | `gbhub show <题号...>` | `--json` 输出平台的全部字段，给程序读，不要直接读数据库 | 命题、分值、等级、对手情况、以前的笔记 |
 | `gbhub take <题号> -s <名字>` | `--session` 同 `-s`；`--long` 攻关；`--force` 接手别人的认领；`--refute` 用证伪模板，目录单独一份；`--bare` 只认领不建目录，证明已在别处写好时用 | 认领，建工作目录 `scratch/hub/<台>/<短名>/`，放模板 |
