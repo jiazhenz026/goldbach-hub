@@ -8,6 +8,9 @@ __pycache__/
 *.bak*
 # built installers
 packaging/*.exe
-# private notes
-skill/tactics.md
+# private notes: only these three skill files are published
+skill/*.md
+!skill/SKILL.md
+!skill/commands.md
+!skill/guards.md
 DOC-ISSUES.md

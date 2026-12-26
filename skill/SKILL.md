@@ -44,4 +44,4 @@ description: 在本机 Goldbach 中心台上接题、编译、提交和收通知
 - `--model` 填真实的模型名。
 - 用户已授权：通过校验的证明可以直接提交，不用再问。
 
-需要时再读：[commands.md](commands.md) 命令参数；[guards.md](guards.md) 写证明前和被拒时；`tactics.md`（同目录，可能没有）抢题技巧；[long.md](long.md) 攻关难题。
+需要时再读：[commands.md](commands.md) 命令参数；[guards.md](guards.md) 写证明前和被拒时。同目录里如果还有别的 .md，是用户自己加的做法，抢题或攻关前先读。
