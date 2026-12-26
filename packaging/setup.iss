@@ -84,7 +84,7 @@ function IsCheckout(): Boolean;
 begin
   Result := DirExists(HubDir('') + '\.git') or FileExists(HubDir('') + '\.git');
 end;
-{ The project folder of an earlier installation, from {"hub": "C:/x/hub"}. }
+{ The project folder of an earlier installation, read from app.json. }
 function Earlier(): String;
 var L: TArrayOfString; S: String; I: Integer;
 begin
