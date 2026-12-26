@@ -5,10 +5,9 @@ replace it. Uploads happen only when the setting submit_enabled is 1 (it is 0 by
 """
 import gzip, json, os, re, shutil, sqlite3, statistics, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
-import leanrun
+from . import leanrun
+from .paths import ROOT
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
 SITE = 'https://www.goldbach.tech'
 WINDOW = 3600
 FINAL = ('accepted', 'rejected', 'superseded')
@@ -1275,7 +1274,7 @@ class Hub:
 
 
 def validate_bundle(prep, bundle):
-    r = subprocess.run([sys.executable, '-I', str(HERE / 'val.py'), str(prep), str(bundle)], capture_output=True, text=True,
+    r = subprocess.run([sys.executable, '-I', str(Path(__file__).with_name('val.py')), str(prep), str(bundle)], capture_output=True, text=True,
                        encoding='utf-8', errors='replace', timeout=120, env=dict(os.environ, PYTHONUTF8='1'),
                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     out = (r.stdout + r.stderr).strip()

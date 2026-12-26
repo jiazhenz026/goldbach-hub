@@ -1,34 +1,3 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Goldbach 中心台</title>
-<style>
-:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2330;--dim:#667085;--line:#e3e6eb;--acc:#2563c9;--good:#157a45;--bad:#b3322b;--warn:#93600a;--hl:#eaf1fd}
-@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2127;--fg:#e5e8ed;--dim:#98a2b3;--line:#2e343d;--acc:#7eaaf5;--good:#5cc98e;--bad:#f08a83;--warn:#e0b15a;--hl:#22304a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;height:100vh;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
-.stat b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}.stat span,.dim{color:var(--dim)}
-.sp{flex:1}label{color:var(--dim)}input[type=number]{width:66px}input,button,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
-button{cursor:pointer}button:hover{border-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-nav{display:flex;gap:4px;padding:8px 16px 0}nav button{border:0;background:none;padding:5px 12px;color:var(--dim)}nav button[aria-selected=true]{background:var(--card);color:var(--fg);font-weight:600}
-main{flex:1;min-height:0;padding:8px 16px 14px;display:grid;gap:12px;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
-main.one{grid-template:1fr/1fr}section{background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;min-width:0}
-h2{font-size:13px;margin:0;padding:9px 12px;border-bottom:1px solid var(--line)}h2 span{font-weight:400;color:var(--dim);margin-left:6px}
-.scroll{overflow:auto;flex:1}table{border-collapse:collapse;width:100%}td,th{padding:5px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-th{position:sticky;top:0;background:var(--card);color:var(--dim);font-weight:400}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-td.id{word-break:break-all;min-width:120px}tr.ours{background:var(--hl)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}.nw{white-space:nowrap}
-.empty{padding:22px;color:var(--dim);text-align:center}#banner{padding:7px 16px;display:none}#banner.on{display:block;background:var(--hl);color:var(--warn)}
-.pad{padding:12px 16px;overflow:auto;flex:1}.step{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.step>b{width:130px}.step>span{flex:1}
-.code{font:600 26px/1.3 Consolas,monospace;letter-spacing:2px;user-select:all}.flow{background:var(--hl);border-radius:8px;padding:12px 14px;margin:12px 0}.flow p{margin:4px 0}a{color:var(--acc)}
-.chat{display:flex;flex-direction:column}.msg{padding:7px 12px;border-bottom:1px solid var(--line);white-space:pre-wrap;word-break:break-word}.msg.me{background:var(--hl)}.msg b{margin-right:8px}.say{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:end}.say textarea{flex:1;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:none;height:52px}.chips{padding:8px 12px 0}.chips button{margin-right:6px}
-.form{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;max-width:460px}pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.6 Consolas,"Microsoft YaHei",monospace;user-select:text}
-main.home{grid-template:1fr 1fr/repeat(3,1fr)}.home td,.home th{padding:5px 6px}.home td.id{min-width:84px}.home td.nw:has(button){white-space:normal;width:1%}.home td button{white-space:nowrap;margin:1px 0}.home section:nth-of-type(1) td.nw:last-child{white-space:normal}
-@media(max-width:900px){body{height:auto}main{display:block}section{margin-bottom:12px;max-height:420px}}
-</style></head><body>
-<header id="top"><div class="stat"><b id="pts">–</b><span id="ptsl">总分</span></div><div class="stat"><b id="gain">–</b><span>启动后得分</span></div>
-<div class="stat"><b id="imp">–</b><span>影响分</span></div><div class="stat"><b id="rank">–</b><span>排名</span></div><div class="sp"></div>
-<label>拉新题 <input id="ti" type="number" min="10" max="1200"> 秒</label><label>拉提交 <input id="si" type="number" min="10" max="1200"> 秒</label>
-<button id="ac" title="登录状态和 agent 接入"></button><button id="nf" title="得分、被拒、对手通过时弹 Windows 通知"></button><button id="pr" title="提前编好新题依赖的模块。电脑卡就关掉，agent 要用的模块照常编"></button><button id="hb" title="有题在做就自动挂心跳，做完换下一题"></button><button id="sw"></button></header><div id="banner" role="status"></div>
-<nav role="tablist"></nav><main id="m"></main>
-<script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 let S=null,tab='总览',skew=0,found=null;
 const TABS=['总览','聊天','session','编译','题库','健康','账号','手机'];let asked=0;
@@ -119,4 +88,3 @@ for(const[i,k]of[['#ti','tasks_interval'],['#si','subs_interval']])$(i).onchange
 $('#hb').onclick=()=>cmd('setting',{key:'heartbeat',value:S.settings.heartbeat?0:1});
 $('#sw').onclick=()=>{const on=!S.settings.submit_enabled;if(!on||confirm('开启后，中心台会用你的账号自动上传队列里的证明。旧提交队列必须已经停掉。确定开启？'))cmd('setting',{key:'submit_enabled',value:on?1:0})};
 setInterval(()=>document.querySelectorAll('[data-t]').forEach(e=>e.textContent=dur(now()-e.dataset.t)+'前'),1000);loop();
-</script></body></html>

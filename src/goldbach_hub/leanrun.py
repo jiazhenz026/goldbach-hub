@@ -6,7 +6,7 @@ memory than allowed, so a runaway proof fails by itself instead of freezing the 
 import ctypes, os, re, subprocess, time
 from ctypes import wintypes as w
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\', '/')
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *['..'] * 3)).replace('\\', '/')
 BASE = ROOT + '/goldbach-work/lean'
 LEAN = os.path.expanduser('~').replace('\\', '/') + '/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean.exe'
 PKGS = 'Cli batteries Qq aesop proofwidgets importGraph LeanSearchClient plausible mathlib'.split()

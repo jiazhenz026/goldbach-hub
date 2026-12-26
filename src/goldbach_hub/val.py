@@ -1,6 +1,6 @@
 import json, sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'goldbach-proofs-cli'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'goldbach-proofs-cli'))
 from goldbach_cli.archive_submit import read_proof_source, detect_entry, validate_bundle
 prep, bundle = sys.argv[1], sys.argv[2]
 cr = [str(f) for f in Path(bundle).rglob('*.lean') if b'\r' in f.read_bytes()]

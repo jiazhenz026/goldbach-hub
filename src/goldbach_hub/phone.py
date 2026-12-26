@@ -1,11 +1,11 @@
 """Show the hub on the owner's own devices through Tailscale (never on the public internet).
 
-usage: python phone.py on|off|status
+usage: python src/goldbach_hub/phone.py on|off|status
 """
 import json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
-CONF = Path(__file__).resolve().parent / 'config.json'
+CONF = Path(__file__).resolve().parents[2] / 'config.json'
 
 
 class PhoneError(Exception):

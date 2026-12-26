@@ -1,1 +1,1 @@
-@python -I -S "%~dp0..\gbhub.py" %*
+@python -I -S "%~dp0..\src\goldbach_hub\gbhub.py" %*

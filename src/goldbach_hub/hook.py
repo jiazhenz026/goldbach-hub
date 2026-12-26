@@ -5,8 +5,8 @@ Only conversations that ran `gbhub signin <name>` themselves are held; every oth
 """
 import json, os, re, sys, time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gbhub import Down, call  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from goldbach_hub.gbhub import Down, call  # noqa: E402
 
 HOLD = float(os.environ.get('GBHUB_HOLD') or 21000)  # the installed hook timeout is 21600 s
 SIGNIN = re.compile(rb'gbhub(?:\.\w+)?[\\"\']*\s+signin\s+[\\"\']*((?:[\w.\-]|[\x80-\xff])+)')

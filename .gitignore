@@ -7,7 +7,7 @@ olean/
 __pycache__/
 *.bak*
 # built installers
-package/*.exe
+packaging/*.exe
 # private notes
 skill/tactics.md
 DOC-ISSUES.md
