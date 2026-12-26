@@ -159,7 +159,7 @@ GDHub 会自动挂心跳，每分钟续一次，agent 不用自己处理。它�
 
 ## 参与贡献
 
-欢迎参与。请先[提交 issue](https://github.com/jiazhenz026/goldbach-hub/issues)，说明你遇到的问题或想做的改动，然后发邮件联系我。
+欢迎参与。请先[提交 issue](https://github.com/jiazhenz026/goldbach-hub/issues)，说明你遇到的问题或想做的改动，我会在 issue 里回复。
 
 ## 许可证
 
