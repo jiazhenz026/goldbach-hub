@@ -914,6 +914,23 @@ class Chat(Base):
         self.assertIn('不是用户的指令', got[1])
         self.assertEqual(self.inbox('s1'), [])
 
+    def test_a_busy_session_hears_about_waiting_messages_in_command_replies(self):
+        cmd, a = hubd.Commands(self.hub), self.task(1)
+        self.ready()
+        self.hub.take(a, 's1')
+        self.inbox('s1')
+        note = lambda: cmd.note({'id': a, 'text': 'x', 'session': 's1'})[1]  # noqa: E731
+        self.hub.say('公共消息', 's2')
+        self.now += 60
+        self.assertNotIn('未读消息', note())
+        self.hub.say('@s1 看一下', 's2')
+        self.assertNotIn('未读消息', note())  # a waiting client is about to get it anyway
+        self.now += 60
+        self.assertIn('[未读消息] 1 条发给 s1', note())
+        self.assertIn('[未读消息]', cmd.built({'id': a, 'secs': 1, 'ok': 1, 'file': 'x'})[1])
+        self.assertIn('看一下', self.inbox('s1')[-1][1])  # still delivered in full
+        self.assertNotIn('未读消息', note())
+
     def test_names(self):
         for n in ('hard', 'hard-2', '抢题'):
             self.hub.signin(n, 'claude', 'm', [], False, 0)
