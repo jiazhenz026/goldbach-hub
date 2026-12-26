@@ -931,6 +931,33 @@ class Chat(Base):
         self.assertIn('看一下', self.inbox('s1')[-1][1])  # still delivered in full
         self.assertNotIn('未读消息', note())
 
+    def test_messages_read_in_the_chat_are_not_delivered_again(self):
+        cmd, a = hubd.Commands(self.hub), self.task(1)
+        self.ready()
+        read = lambda **k: cmd.chat({'session': 's1', **k})[1]  # noqa: E731
+        self.hub.emit('closed', a, '关了', ['s1'])
+        self.hub.say('@s1 第一条', 's2')
+        self.hub.say('@s1 题目里的', 's2', a)
+        self.assertNotIn('第一条', read(task=a))
+        self.assertIn('第一条', read())
+        self.assertEqual(read(), '没有未读消息')
+        self.assertIn('第一条', cmd.chat({})[1])  # the history still has it
+        self.assertEqual([t for t, _ in self.inbox('s1')], ['closed'])  # other events are not lost
+        self.assertRaises(core.HubError, cmd.chat, {'session': '没有'})
+
+    def test_only_the_last_messages_to_others_come_along(self):
+        self.ready()
+        for i in range(8):
+            self.hub.say(f'闲聊{i}', 's2')
+        self.now += 700
+        self.hub.say('@s1 看一下', 's2')
+        got = [t for _, t in self.inbox('s1')]
+        self.assertEqual(len(got), 7)
+        self.assertIn('闲聊3', got[0])
+        self.assertIn('看一下', got[5])
+        self.assertIn('另有 3 条', got[6])
+        self.assertEqual(self.inbox('s1'), [])
+
     def test_tasks_growing_past_the_mark(self):
         h = 3600
         passed, soon, big, old = self.task(1, 900, age=6 * h), self.task(2, 900, age=4 * h), self.task(3, 1500), self.task(4, 900, age=60 * h)

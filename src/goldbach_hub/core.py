@@ -22,6 +22,7 @@ GROW = 180  # seconds per point: what an open task gains on the platform
 MARK = 1000  # past 20,000 points in total, only tasks worth this much still pay
 RANK_PAGE = 12  # the site refuses other sizes
 ALL_EVERY, SAY_MAX = 600, 20  # an agent may use @all once per 10 minutes and post 20 messages in that time
+OTHERS = 5  # messages not naming a session that come along when it is woken
 HARNESS = {'claude': 'claude-code', 'codex': 'codex', 'antigravity': 'antigravity', 'kimi': 'kimi-code', 'deepseek': 'deepseek-harness'}
 
 
@@ -663,20 +664,29 @@ class Hub:
     def take_events(self, name, timeout=50, settle=1.5):
         """Block until this session has undelivered events, then return them all and mark them delivered."""
         end = time.monotonic() + timeout
-        sql = 'SELECT e.* FROM inbox i JOIN events e ON e.id=i.event_id WHERE i.session=? AND i.delivered IS NULL ORDER BY e.id'
         with self.cv:
-            while not self.q(sql.replace('ORDER BY e.id', 'AND NOT i.quiet LIMIT 1'), name):
+            while not self.one('SELECT 1 FROM inbox WHERE session=? AND delivered IS NULL AND NOT quiet LIMIT 1', name):
                 left = end - time.monotonic()
                 if left <= 0:
                     return []
                 self.cv.wait(min(left, 5))
         time.sleep(settle)  # one wake-up for a burst of events
+        return self.receive(name)
+
+    def receive(self, name, chat=False, task=None):
+        """Undelivered events (only messages with `chat`), marked delivered. Of the messages that do not name this session only the
+        last few are included: in a lively chat the rest would bury the ones that matter."""
         with self.lock:
-            ev = self.q(sql, name)
+            ev = self.q("""SELECT e.*,i.quiet FROM inbox i JOIN events e ON e.id=i.event_id WHERE i.session=? AND i.delivered IS NULL
+                AND (NOT ? OR e.type='message') AND (? IS NULL OR e.task_id=?) ORDER BY e.id""", name, int(chat), task, task)
             for e in ev:
                 if e['type'] == 'new' and (self.one('SELECT status FROM tasks WHERE id=?', e['task_id']) or {}).get('status') != 'open':
                     e['text'] += '（现在已关闭）'
                 self.x('UPDATE inbox SET delivered=? WHERE event_id=? AND session=?', self.clock(), e['id'], name)
+        other = [e['id'] for e in ev if e['type'] == 'message' and e['quiet']][:-OTHERS]
+        if other:
+            ev = [e for e in ev if e['id'] not in other]
+            ev.append({'type': 'message', 'text': f'另有 {len(other)} 条较早的聊天没有 @ 你，这里没有列出。要看就运行 gbhub chat --limit 100'})
         return ev
 
     # ---- chat
@@ -939,7 +949,7 @@ class Hub:
             name = (self.one('SELECT session FROM claims WHERE task_id=?', task) or {}).get('session')
         r = self.q("""SELECT e.ts FROM inbox i JOIN events e ON e.id=i.event_id WHERE i.session=? AND i.delivered IS NULL AND NOT i.quiet
             AND e.type='message' AND e.ts<? ORDER BY e.id""", name or '', self.clock() - 20)
-        return f"\n[未读消息] {len(r)} 条发给 {name} 的消息还没收到，最早一条在 {ago(r[0]['ts'], self.clock())}前。急用就运行 gbhub chat 查看，本轮结束后也会完整收到" if r else ''
+        return f"\n[未读消息] {len(r)} 条发给 {name} 的消息还没收到，最早一条在 {ago(r[0]['ts'], self.clock())}前。现在就看：gbhub chat -s {name}（看过的不会再送）；不看的话，本轮结束后会收到" if r else ''
 
     # ---- queue
     def usage(self, desk):

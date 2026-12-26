@@ -319,7 +319,7 @@ def parser():
     add('subs', '平台上最近的提交', A('--desk'), A('--pending', **flag, help='只看核验中的'))
     add('note', '记进度或结论', tid, A('text'), ses)
     add('say', '在聊天台发消息，@名字 或 @all 会叫醒对方', A('text'), A('-s', '--session', required=True, help='session 名字'), A('--task', help='发到这道题的讨论里'))
-    add('chat', '看聊天记录', A('--task', help='只看这道题的'), A('--limit', type=int, default=30))
+    add('chat', '看聊天记录', A('-s', '--session', help='只看发给这个 session 的未读消息，看过的不会再送'), A('--task', help='只看这道题的'), A('--limit', type=int, default=30))
     add('drop', '放弃并写明原因', tid, A('why'), ses)
     add('set', '查看或修改设置', A('key', nargs='?'), A('value', nargs='?'))
     return p
