@@ -929,6 +929,15 @@ class Hub:
         st = {'open': '开放'}.get(t['status'], '已关闭') if t else '未知'
         return f'[题目状态] {st}；' + ('；'.join(out) if out else '没有对手提交')
 
+    def unread(self, name=None, task=None):
+        """A line about messages this session has not received yet. A client woken by a hook gets them only when its turn ends, which
+        can take hours. They stay undelivered: the command may have been run by a subagent."""
+        if task and not name:
+            name = (self.one('SELECT session FROM claims WHERE task_id=?', task) or {}).get('session')
+        r = self.q("""SELECT e.ts FROM inbox i JOIN events e ON e.id=i.event_id WHERE i.session=? AND i.delivered IS NULL AND NOT i.quiet
+            AND e.type='message' AND e.ts<? ORDER BY e.id""", name or '', self.clock() - 20)
+        return f"\n[未读消息] {len(r)} 条发给 {name} 的消息还没收到，最早一条在 {ago(r[0]['ts'], self.clock())}前。急用就运行 gbhub chat 查看，本轮结束后也会完整收到" if r else ''
+
     # ---- queue
     def usage(self, desk):
         """Upload times on this desk in the last hour: the feed plus our uploads the feed has not shown yet."""

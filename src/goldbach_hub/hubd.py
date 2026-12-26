@@ -351,7 +351,7 @@ class Commands:
     def built(self, a):
         self.h.x('INSERT INTO builds(task_id,ts,secs,ok,file) VALUES(?,?,?,?,?)', a['id'], self.h.clock(), a['secs'], int(a['ok']), a['file'])
         self.h.touch(a['id'])
-        return 0, self.h.rival_line(a['id']), None
+        return 0, self.h.rival_line(a['id']) + self.h.unread(task=a['id']), None
 
     def submit(self, a):
         qid = self.h.enqueue(a['id'], a.get('bundle'), a.get('session'), a.get('replace'), a.get('kind'),
@@ -368,6 +368,7 @@ class Commands:
             text = f"校验通过，不排队，正在上传。\n{self.h.rival_line(e['task_id'])}"
         if not self.h.setting('submit_enabled'):
             text += '\n注意：GDHub 现在暂停了上传，这条会留在队列里，恢复后自动上传。'
+        text += self.h.unread(a.get('session'), e['task_id'])
         return 0, text, {'queue_id': qid}
 
     def status(self, a):
@@ -397,11 +398,11 @@ class Commands:
     def note(self, a):
         t = self.h.get_task(a['id'])
         self.h.note(t['id'], a['text'], a.get('session'))
-        return 0, '已记录。' + self.h.rival_line(t['id']), None
+        return 0, '已记录。' + self.h.rival_line(t['id']) + self.h.unread(a.get('session'), t['id']), None
 
     def say(self, a):
         woke = self.h.say(a['text'], a['session'], a.get('task'))
-        return 0, '已发出，叫醒了：' + '、'.join(woke) if woke else '已发出。没有 @ 到在线的 session，别人下次有事件时才会看到', None
+        return 0, ('已发出，叫醒了：' + '、'.join(woke) if woke else '已发出。没有 @ 到在线的 session，别人下次有事件时才会看到') + self.h.unread(a['session']), None
 
     def user_say(self, a):
         """From the window or the phone only: agents are told that this is the user speaking."""
