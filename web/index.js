@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 let S=null,tab='总览',skew=0,found=null;
-const TABS=['总览','聊天','session','编译','题库','健康','账号','手机'];let asked=0;
+const TABS=['总览','聊天','session','编译','涨分','题库','健康','账号','手机'];let asked=0;
 const W={queued:'排队中',armed:'等合并',uploading:'上传中',uncertain:'核对中',uploaded:'核验中',running:'核验中',accepted:'通过',rejected:'被拒',superseded:'被抢先',closed:'题已关闭',failed:'上传失败',cancelled:'已取消'};
 const C={accepted:'good',rejected:'bad',failed:'bad',superseded:'warn',closed:'warn'};
 const now=()=>Date.now()/1000-skew;
@@ -59,7 +59,8 @@ const join=()=>`<section><h2>接入 agent<span>填好后复制，发给 agent</s
 const K={snipe:'抢题',long:'攻关',prebuild:'预编译',old:'旧脚本'};
 const slots=()=>{const x=S.slots;if(!x)return box('编译槽','','',[],'编译调度没有启动');return box('编译槽',`空 ${x.free}/${x.total}，空闲内存 ${x.gb} GB，提交额度剩 ${x.commit} GB`,'<th>类型</th><th>在编</th><th class=n>已用</th>',[...x.running.map(r=>`<tr><td class=nw>${K[r.kind]||esc(r.kind)}</td><td class=id>${esc(r.label)}</td><td class="n">${r.secs?dur(r.secs):''}</td></tr>`),...x.waiting.map(r=>`<tr><td class="nw warn">${K[r.kind]}，等槽</td><td class=id>${esc(r.label)}</td><td class=n>${dur(r.secs)}</td></tr>`)],'现在没有编译')};
 const prebuild=()=>{const b=S.build;if(!b)return box('平台模块','','',[],'没有启动');return `<section><h2>平台模块<span>已备好 ${num(b.live)}，待处理 ${num(b.todo)}，失败 ${b.failed.length}；主干 ${esc(b.rev)}</span></h2><div class=scroll data-k=pre><p style="padding:0 12px"><button id=pb>${S.settings.prebuild?'停止自动预编译':'开启自动预编译'}</button> <span class=dim>${S.settings.prebuild?'新题依赖和刚合并的模块会自动编好':'现在只搬用旧产物，并编 agent 要用的模块'}</span></p><table><tbody>${b.busy.map(x=>`<tr><td class=id>${esc(x.mod)}</td><td class=nw>正在处理 ${dur(x.secs)}</td></tr>`).join('')}${b.failed.map(x=>`<tr><td class=id>${esc(x.mod)}</td><td class=bad>${esc(x.err)}</td></tr>`).join('')}</tbody></table></div></section>`};
-const V={'聊天':chat,'总览':()=>newBox()+queue()+recent()+pend()+done()+quota(),'session':()=>sess()+claims(),'编译':()=>slots()+prebuild(),'题库':bank,'健康':()=>health()+evs(),'账号':()=>login()+join(),'手机':phone};
+const rise=(h,x,k,w,e)=>box(h,x.length+' 道',`<th>题</th><th>等级</th><th class=n>现在</th><th class=n>预计实得</th><th>状态</th><th>${k}</th>`,x.map(r=>`<tr class="${r.claim?'ours':''}"><td class=id title="${esc(r.plain)}">${esc(r.id.slice(2))}</td><td class=nw>${lv(r)}</td><td class=n>${num(r.points)}</td><td class=n>${num(r.expect)}</td><td>${[r.claim?esc(r.claim)+' 在做':'',r.rival?'<span class=bad>对手核验中</span>':''].filter(Boolean).join('，')||'<span class="dim nw">空闲</span>'}</td><td class=nw>${w(r)}</td></tr>`),e);
+const V={'聊天':chat,'总览':()=>newBox()+queue()+recent()+pend()+done()+quota(),'session':()=>sess()+claims(),'编译':()=>slots()+prebuild(),'涨分':()=>rise('已涨过 1000 分（最近 24 小时）',S.rising[0],'涨过时间',r=>t(r.at),'最近 24 小时没有题涨过 1000 分')+rise('即将到 1000 分（24 小时内）',S.rising[1],'还要',r=>dur(r.at-now()),'24 小时内没有题会涨到 1000 分'),'题库':bank,'健康':()=>health()+evs(),'账号':()=>login()+join(),'手机':phone};
 function draw(){if(!S)return;if(S.account){$('#ac').textContent=S.account.ready?'账号：'+S.account.handle:'未登录';if(!asked++&&!S.account.ready)tab='账号'}
  const s=S.score,edit=document.activeElement;$('#pts').textContent=s?num(s.points):'–';$('#gain').textContent='+'+num(S.gained.points+S.gained.impact);$('#gain').title=`通过 ${S.gained.n} 题得 ${num(S.gained.points)}，影响分 ${num(S.gained.impact)}`;
  $('#imp').textContent=s?num(s.impact):'–';$('#rank').textContent=s?s.rank:'–';$('#ptsl').textContent=s&&now()-s.ts>900?'总分（'+dur(now()-s.ts)+'前）':'总分';
@@ -67,7 +68,7 @@ function draw(){if(!S)return;if(S.account){$('#ac').textContent=S.account.ready?
  $('nav').innerHTML=TABS.map(x=>`<button role=tab aria-selected=${x==tab}>${x}</button>`).join('');
  const typing=tab=='聊天'&&$('#sf')?.contains(edit)?edit.id:'',caret=typing=='sx'?[edit.selectionStart,edit.selectionEnd]:0;if(typing=='sr'||composing)return;
  if(tab=='题库'&&$('#f')?.contains(edit)||tab=='账号'&&$('#jf')?.contains(edit)&&!S.account?.flow)return;if((tab=='账号'||tab=='手机')&&!getSelection().isCollapsed)return;const pos={};document.querySelectorAll('[data-k]').forEach(e=>pos[e.dataset.k]=e.scrollTop);const m=$('#m');m.className=tab=='题库'||tab=='聊天'?'one':tab=='总览'?'home':'';
- if(tab=='session'||tab=='健康'||tab=='编译'||tab=='账号'||tab=='手机')m.style.gridTemplateRows='1fr';else m.style.gridTemplateRows='';m.innerHTML=V[tab]();document.querySelectorAll('[data-k]').forEach(e=>e.scrollTop=pos[e.dataset.k]||0);
+ if(tab=='session'||tab=='涨分'||tab=='健康'||tab=='编译'||tab=='账号'||tab=='手机')m.style.gridTemplateRows='1fr';else m.style.gridTemplateRows='';m.innerHTML=V[tab]();document.querySelectorAll('[data-k]').forEach(e=>e.scrollTop=pos[e.dataset.k]||0);
  if(tab=='聊天'){const c=$('[data-k=chat]'),last=S.messages.at(-1)?.id||0;if(pos.chat==null||last!=seen)c.scrollTop=1e9;seen=last;if(caret){const x=$('#sx');x.focus();x.setSelectionRange(...caret)}}}
 let composing=0;
 async function loop(){for(;;){try{const r=await fetch('/api/state?since='+(S?S.rev:-1));S=await r.json();skew=Date.now()/1000-S.now;draw();await new Promise(r=>setTimeout(r,700))}catch(e){note('GDHub 没有响应，正在重连');await new Promise(r=>setTimeout(r,2000))}}}

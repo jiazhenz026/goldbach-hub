@@ -57,6 +57,7 @@ def demo():
                item(3, 'demo-sequences', 'tail-bound-transfer', 'gemini-1', 260, '等合并：TailBase', state='armed', pos='等')],
         recent=[item(9, 'demo-graphs', 'tree-leaf-count', 'kimi-1', 30, state='accepted', awarded=30), item(8, 'demo-graphs', 'cycle-parity', 'claude-1', 75, state='uploaded'),
                 item(7, 'demo-sequences', 'initial-terms', 'codex-1', 60, state='accepted', awarded=60), item(6, 'demo-numbers', 'digit-sum-bound', 'claude-2', 90, '网络中断，可以重试', state='failed')],
+        rising=[[], []],
         bank=dict(total=20000, open=3100, ready=3100),
         quota=[dict(desk='demo-algebra', used=3, next=0, ratio=1), dict(desk='demo-graphs', used=12, next=540, ratio=.92), dict(desk='demo-numbers', used=7, next=0, ratio=.8), dict(desk='demo-sequences', used=1, next=0, ratio=1)],
         sessions=[dict(name=n, client=c, model='', desks='["demo-graphs"]', chain=0, last_seen=now - 20) for n, c in names],

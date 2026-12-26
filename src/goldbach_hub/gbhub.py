@@ -301,6 +301,7 @@ def parser():
     add('wait', '等事件，有事就打印并退出', name)
     add('listen', '持续打印事件', name)
     add('new', '最近 2 小时的新题', A('--desks', default=''))
+    add('rising', '分值刚涨过或快涨到 1000 分的题', A('--hours', type=float, default=24, help='前后各看几小时，默认 24'), A('--desks', default=''))
     add('find', '搜全题库', A('words', nargs='*'), A('--desk'), A('--min', type=float, default=0), A('--untried', **flag, help='只看没人做过的'),
         A('--rarity', type=lambda s: s.split(','), help='等级，逗号分隔：N,R,SR,SSR,UR'), A('--where', action='append', metavar='条件', help='任意字段，如 "T>=80"，可写多次'),
         A('--sort', choices=['points', 'new', 'power', 'easy'], default='points'), A('--all', **flag, help='包括已关闭的'), A('--limit', type=int, default=20))
