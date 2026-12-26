@@ -615,6 +615,13 @@ class Queue(Base):
         self.now += 11
         self.assertTrue(self.hub.pick())
 
+    def test_an_earlier_try_that_may_have_arrived_is_checked_first(self):
+        for last in (['Desk prepare-task failed (503): x'] * 20, ['Desk submit-direct failed (409): task_closed']):
+            self.queued()
+            self.failing('Desk submit-direct failed (503): x', *last)
+            self.assertEqual(self.hub.upload(self.hub.pick()), 'uncertain')
+            self.hub.x('DELETE FROM queue')
+
     def test_a_refusal_or_a_closed_task_is_not_repeated(self):
         for text, state in (('Desk submit-direct failed (409): task_closed', 'closed'), ('Desk submit-direct failed (400): hash 150322', 'failed'),
                             ('Desk prepare-task failed (429): network_submission_limit', 'queued')):
