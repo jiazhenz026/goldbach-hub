@@ -663,6 +663,7 @@ def main():
     except KeyboardInterrupt:
         pass
     box['run'].stop.set()
+    hub.closing.set()
     hub.builder.closing.set()
     for s in list(hub.slots.held.values()):
         if s['stop']:

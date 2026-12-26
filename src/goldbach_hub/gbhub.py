@@ -179,6 +179,19 @@ def compile_here(f, path, args, log, kind, label):
             pass
 
 
+def new_log(base, f):
+    """A log for this run alone: agents compile side by side in one folder, and the verdict is read back from the log."""
+    d = os.path.join(base, 'logs')
+    os.makedirs(d, exist_ok=True)
+    old = sorted((x for x in os.scandir(d) if x.name.endswith('.log')), key=lambda x: x.stat().st_mtime)[:-60]
+    for x in old:
+        try:
+            os.remove(x.path)
+        except OSError:  # still being written
+            pass
+    return os.path.join(d, f'{os.path.basename(f)[:-5]}-{time.strftime("%m%d-%H%M%S")}-{os.getpid()}.log')
+
+
 def check(a):
     try:
         w = call('where', id=a.id)
@@ -199,7 +212,7 @@ def check(a):
     f = os.path.abspath(f)
     base = d['dir'] or os.path.dirname(f)
     own = os.path.join(base, 'olean').replace('\\', '/')
-    log = os.path.join(base, 'check.log')
+    log = new_log(base, f)
     args, o = [], None
     if a.olean:
         rel = os.path.relpath(f, os.path.join(base, 'lean'))
@@ -241,13 +254,13 @@ def check(a):
     n, errs = concise(out)
     hole = 'declaration uses' in out and 'sorry' in out
     good = rc == 0 and not n
-    print(f'编译{"通过" if good else "没过"}（{secs:.0f} 秒，含排队）' + (f'，{n} 处错误' if n else ''))
+    print(f'{os.path.basename(f)} 编译{"通过" if good else "没过"}（{secs:.0f} 秒，含排队）' + (f'，{n} 处错误' if n else ''))
     if not good and o and os.path.exists(o):  # the entry must not pass with the module as it was before the edit
         os.remove(o)
         print('这个模块以前编好的产物已删除')
     if not good:
         print({'timeout': '超过 60 分钟，已中止', 'memory': '超过 32 GB 内存上限，已中止'}.get(why) or errs or out[-2500:])
-        print(f'完整日志：{log}')
+    print(f'完整日志：{log}')
     if hole:
         print('还有 sorry，证明没有完成')
     try:

@@ -60,8 +60,11 @@ class Base(unittest.TestCase):
         self.hub.signin('s2', 'claude', 'opus', ['all', '-bsd'], False, 0)
 
     def make(self):
-        return core.Hub(self.tmp.name + '/data', self.gw, 'me', validator=lambda p, b: (True, 'VALID'),
-                        clock=lambda: self.now, workdir=self.tmp.name + '/work')
+        hub = core.Hub(self.tmp.name + '/data', self.gw, 'me', validator=lambda p, b: (True, 'VALID'),
+                       clock=lambda: self.now, workdir=self.tmp.name + '/work')
+        self.waits = []  # no test really waits between upload tries
+        hub.closing = mock.Mock(wait=lambda s: self.waits.append(s))
+        return hub
 
     def tearDown(self):
         self.hub.db.close()
@@ -194,6 +197,14 @@ class Closed(Base):
 
     def close(self, **k):
         next(t for t in self.gw.bank if t['id'] == self.a).update(status='closed', **k)
+
+    def test_a_closed_task_is_no_longer_shown_as_being_worked_on(self):
+        self.hub.take(self.a, 's1')
+        self.assertEqual([c['task_id'] for c in self.hub.state()['claims']], [self.a])
+        self.close(closed_reason='withdrawn')
+        self.hub.check_claimed()
+        self.assertEqual(self.hub.state()['claims'], [])
+        self.assertTrue(self.hub.one('SELECT 1 FROM claims'))  # kept for a while, so notes still work
 
     def test_claimant_is_told_once_with_the_reason(self):
         self.hub.take(self.a, 's1')
@@ -571,6 +582,61 @@ class Queue(Base):
         with self.assertRaises(core.HubError):
             self.hub.enqueue(a, None)
         self.assertEqual(self.hub.q('SELECT * FROM queue'), [])
+
+    def failing(self, *texts):
+        """The platform answers with these errors first, then takes the proof."""
+        left = list(texts)
+
+        def answer(tid):
+            self.gw.result = (1, '', left.pop(0)) if left else (0, 'ok', '')
+        self.gw.on_submit = answer
+
+    def queued(self, **k):
+        a = self.task(1)
+        self.ready()
+        self.on()
+        self.hub.take(a, 's1')
+        return self.hub.enqueue(a, None, **k)
+
+    def test_a_failing_platform_is_tried_again_at_once(self):
+        down = 'Desk prepare-task failed (503): service_unavailable'
+        self.queued()
+        self.failing(down, down, 'Desk submit-direct failed (502): bad gateway')
+        self.assertEqual(self.hub.upload(self.hub.pick()), 'uploaded')
+        self.assertEqual(self.waits, [1, 1, 2])
+        self.assertEqual(len({s[4] for s in self.gw.sent}), 1)  # the same snapshot, so the platform knows it is one submission
+
+    def test_a_proof_that_never_left_goes_back_to_the_queue(self):
+        self.queued()
+        self.failing(*['Desk prepare-task failed (503): service_unavailable'] * 20)
+        self.assertEqual(self.hub.upload(self.hub.pick()), 'queued')
+        self.assertEqual(self.waits, list(core.RESEND))
+        self.assertIsNone(self.hub.pick())
+        self.now += 11
+        self.assertTrue(self.hub.pick())
+
+    def test_a_refusal_or_a_closed_task_is_not_repeated(self):
+        for text, state in (('Desk submit-direct failed (409): task_closed', 'closed'), ('Desk submit-direct failed (400): hash 150322', 'failed'),
+                            ('Desk prepare-task failed (429): network_submission_limit', 'queued')):
+            self.hub.desk_wait.clear()
+            self.queued()
+            self.failing(text)
+            self.assertEqual(self.hub.upload(self.hub.pick()), state)
+            self.hub.x('DELETE FROM queue')
+        self.assertEqual(self.waits, [])
+
+    def test_a_replacement_is_repeated_only_if_nothing_was_sent(self):
+        self.queued(replace=True)
+        self.failing('Desk prepare-task failed (503): x', 'Desk submit-direct failed (503): x')
+        self.assertEqual(self.hub.upload(self.hub.pick()), 'uncertain')
+        self.assertEqual(self.waits, [1])
+
+    def test_no_second_try_once_the_feed_shows_the_submission(self):
+        self.queued()
+        self.failing('Connection failed')
+        self.hub.closing.wait = lambda s: self.hub.x("UPDATE queue SET state='uploaded'") and None
+        self.hub.upload(self.hub.pick())
+        self.assertEqual((len(self.gw.sent), self.hub.one('SELECT state FROM queue')['state']), (1, 'uploaded'))
 
     def test_no_second_copy_of_a_submission_made_elsewhere(self):
         a = self.task(1)
@@ -1128,6 +1194,16 @@ class Server(Base):
             self.assertEqual(code, want, out)
             self.assertEqual(len(self.hub.q('SELECT * FROM queue')), int(want == 0))
         self.assertIn('[题目状态]', out)
+
+    def test_every_check_has_its_own_log(self):
+        d = self.tmp.name
+        with mock.patch('goldbach_hub.gbhub.os.getpid', side_effect=range(100, 200)):  # two agents, the same file and second
+            logs = [gbhub.new_log(d, d + '/lean/X.lean') for _ in range(2)]
+            self.assertNotEqual(*logs)
+            for _ in range(70):
+                Path(gbhub.new_log(d, d + '/lean/Y.lean')).write_text('')
+        self.assertLessEqual(len(os.listdir(d + '/logs')), 61)
+        self.assertRegex(Path(logs[0]).name, r'^X-.*\.log$')
 
     def test_a_broken_helper_does_not_leave_its_old_product(self):
         a = self.task(1)
