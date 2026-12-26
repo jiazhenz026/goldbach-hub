@@ -989,7 +989,7 @@ class SignIn(Base):
         self.gh, self.passed, self.have = (0, 'newbie\n', ''), True, True
         self.conf = Path(self.tmp.name) / 'config.json'
         self.conf.write_text('{"port": 1, "phone": {"host": "h"}}', encoding='utf-8')
-        self.a = self.hub.account = account.Account(self.hub, self.conf, self.run_, FakeFlow, lambda n: self.have and n)
+        self.a = self.hub.account = account.Account(self.hub, self.conf, self.run_, FakeFlow, lambda n: self.have and n, self.tmp.name)
         self.cmd = hubd.Commands(self.hub)
 
     def run_(self, cmd, timeout=40):
@@ -1004,6 +1004,14 @@ class SignIn(Base):
         while not f():
             self.assertLess(time.time(), end, 'timed out')
             time.sleep(0.01)
+
+    def test_folders_the_hub_needs_are_named_until_they_exist(self):
+        self.a.check()
+        names = lambda: [t['name'] for t in self.a.state()['tools'] if not t['ok']]  # noqa: E731
+        self.assertEqual(names(), ['goldbach-proofs-cli 文件夹', 'goldbach-work 文件夹', 'Mathlib 文件夹'])
+        for d, _ in account.FOLDERS.values():
+            (Path(self.tmp.name) / d).mkdir(parents=True)
+        self.assertEqual(names(), [])
 
     def test_first_sign_in_from_nothing(self):
         self.hub.handle, self.gh, self.passed = '', (1, '', 'To get started, please run:  gh auth login'), False

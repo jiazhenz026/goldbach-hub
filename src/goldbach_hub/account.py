@@ -6,11 +6,15 @@ import json, os, re, shutil, subprocess, threading, time
 from pathlib import Path
 
 from . import leanrun
+from .paths import ROOT
 
 DEVICE = 'https://github.com/login/device'
 CODE = re.compile(r'\b[A-Z0-9]{4}-[A-Z0-9]{4}\b')
 TOOLS = {'gh': 'https://cli.github.com', 'goldbach-cli': 'https://github.com/Goldbach-Proofs/goldbach-proofs-cli',
          'git': 'https://git-scm.com/downloads', 'lean': 'https://lean-lang.org/install/'}
+FOLDERS = {'goldbach-proofs-cli': ('goldbach-proofs-cli/goldbach_cli', 'https://github.com/Goldbach-Proofs/goldbach-proofs-cli'),
+           'goldbach-work': ('goldbach-work/lean', 'https://github.com/CGandGameEngineLearner/goldbach-proofs'),
+           'Mathlib': ('goldbach-work/lean/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib', 'https://github.com/jiazhenz026/goldbach-hub#安装')}
 FLAGS = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
@@ -46,8 +50,9 @@ class Flow:
 
 
 class Account:
-    def __init__(self, hub, conf, run=run, flow=Flow, which=shutil.which):
+    def __init__(self, hub, conf, run=run, flow=Flow, which=shutil.which, root=ROOT):
         self.hub, self.conf, self.run, self.new_flow, self.which = hub, Path(conf), run, flow, which
+        self.root = Path(root)
         self.lock = threading.Lock()
         self.tools, self.github, self.platform = {}, None, None  # None: not known yet, or could not be checked
         self.flow, self.proc, self.stale = None, None, 0
@@ -59,9 +64,13 @@ class Account:
     def other(self):
         return bool(self.github and self.hub.handle and self.github.casefold() != self.hub.handle.casefold())
 
+    def missing(self):
+        """Folders the hub expects next to its own. The name differs from the program's, so both can be missing at once."""
+        return [dict(name=n + ' 文件夹', ok=False, url=url) for n, (d, url) in FOLDERS.items() if not (self.root / d).is_dir()]
+
     def state(self):
         return dict(ready=self.ready(), handle=self.hub.handle, github=self.github, platform=self.platform, other=self.other(),
-                    tools=[dict(name=n, ok=ok, url=TOOLS[n]) for n, ok in self.tools.items()], flow=self.flow)
+                    tools=[dict(name=n, ok=ok, url=TOOLS[n]) for n, ok in self.tools.items()] + (self.missing() if self.tools else []), flow=self.flow)
 
     def check(self):
         before = json.dumps(self.state(), sort_keys=True)

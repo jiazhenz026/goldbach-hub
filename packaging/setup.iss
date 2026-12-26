@@ -1,4 +1,5 @@
-; Built by packaging/build.sh. Installs only the desktop window; the hub, its data and its settings stay in the project folder.
+; Built by packaging/build.sh. Installs the desktop window, and the hub itself into PROJECT\hub.
+; A hub that is a git checkout is left alone: it is updated with git.
 
 [Setup]
 AppId={{6B0C5D0E-6E0B-4B5E-9B0B-60DBAC000001}
@@ -24,6 +25,7 @@ RedirectionGuard=no
 ShowLanguageDialog=no
 [Files]
 Source: "{#Dist}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "{#Hub}\*"; DestDir: "{code:HubDir}"; Flags: recursesubdirs ignoreversion; Check: not IsCheckout
 ; the name before 1.4.0
 [InstallDelete]
 Type: files; Name: "{userprograms}\Goldbach 中心台.lnk"
@@ -69,27 +71,47 @@ ClickFinish=点“完成”退出。
 StatusExtractFiles=正在解压文件...
 SetupAppRunningError=GDHub 正在运行。%n%n请先在托盘图标上点右键，选“退出 GDHub”，再点“确定”继续。
 UninstallAppRunningError=GDHub 正在运行。%n%n请先在托盘图标上点右键，选“退出 GDHub”，再点“确定”继续。
-ConfirmUninstall=要卸载 %1 吗？只删除这个窗口程序，项目文件夹里的 GDHub 和数据都会保留。
+ConfirmUninstall=要卸载 %1 吗？你的数据、设置和项目文件夹里的其他内容都会保留。
 UninstalledAll=%1 已卸载。
 [Code]
 var P: TInputDirWizardPage;
-function HubDir(): String;
+function HubDir(Param: String): String;
 begin
   Result := ExpandConstant('{param:hub|}');
-  if Result = '' then Result := RemoveBackslash(P.Values[0]);
+  if Result = '' then Result := RemoveBackslash(P.Values[0]) + '\hub';
+end;
+function IsCheckout(): Boolean;
+begin
+  Result := DirExists(HubDir('') + '\.git') or FileExists(HubDir('') + '\.git');
+end;
+{ The project folder of an earlier installation, read from app.json. }
+function Earlier(): String;
+var L: TArrayOfString; S: String; I: Integer;
+begin
+  Result := '';
+  if not LoadStringsFromFile(ExpandConstant('{localappdata}\Programs\GoldbachHub\app.json'), L) then Exit;
+  if GetArrayLength(L) = 0 then Exit;
+  S := L[0];
+  I := Pos('"hub": "', S);
+  if I = 0 then Exit;
+  S := Copy(S, I + 8, Length(S));
+  S := Copy(S, 1, Pos('"', S) - 1);
+  StringChangeEx(S, '/', '\', True);
+  if DirExists(S) and (CompareText(ExtractFileName(S), 'hub') = 0) then Result := ExtractFileDir(S);
 end;
 procedure InitializeWizard;
 begin
-  P := CreateInputDirPage(wpWelcome, 'GDHub 在哪里', '选择项目里的 hub 文件夹',
-    '窗口程序会从这个文件夹启动 GDHub。数据和设置都留在那里，不会移动。', False, '');
+  P := CreateInputDirPage(wpWelcome, '装在哪里', '选择一个项目文件夹',
+    'GDHub 会放在其中的 hub 文件夹，Lean 和题库也会下载到这里，请选空间充足的磁盘。', False, '');
   P.Add('');
-  P.Values[0] := '{#Hub}';
+  P.Values[0] := Earlier;
+  if P.Values[0] = '' then P.Values[0] := ExpandConstant('{%USERPROFILE}\goldbach');
 end;
 function NextButtonClick(Id: Integer): Boolean;
 begin
   Result := True;
-  if (Id = P.ID) and not (FileExists(HubDir + '\src\goldbach_hub\hubd.py') and FileExists(HubDir + '\config.example.json')) then begin
-    MsgBox('这个文件夹里没有 GDHub（缺 hubd.py 或 config.example.json）。', mbError, MB_OK);
+  if (Id = P.ID) and DirExists(HubDir('')) and not FileExists(HubDir('') + '\config.example.json') then begin
+    MsgBox('这里已经有一个 hub 文件夹，但不是 GDHub。请换一个项目文件夹。', mbError, MB_OK);
     Result := False;
   end;
 end;
@@ -97,7 +119,7 @@ procedure CurStepChanged(S: TSetupStep);
 var T: String; L: TArrayOfString;
 begin
   if S = ssPostInstall then begin
-    T := HubDir;
+    T := HubDir('');
     StringChangeEx(T, '\', '/', True);
     SetArrayLength(L, 1);
     L[0] := '{"hub": "' + T + '"}';
