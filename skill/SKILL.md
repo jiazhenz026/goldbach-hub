@@ -42,6 +42,6 @@ description: 在本机 GDHub（Goldbach 中央控制中心）上接题、编译�
 - 心跳由 GDHub 自动挂，自己不要运行 `heartbeat` 或 `report`。
 - `goldbach-work` 只读，不要改里面的文件。
 - `--model` 填真实的模型名。
-- 用户已授权：通过校验的证明可以直接提交，不用再问。
+- 自动上传由用户在 GDHub 里开关。开着时，通过校验的证明可以直接提交；关着时提交只会排队，不要自己去打开，也不要改用官方命令上传。
 
 需要时再读：[commands.md](commands.md) 命令参数；[guards.md](guards.md) 写证明前和被拒时。同目录里如果还有别的 .md，是用户自己加的做法，抢题或攻关前先读。
