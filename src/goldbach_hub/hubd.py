@@ -588,14 +588,18 @@ def make_server(hub, port, on_quit=lambda: None):
                 return self.reply(200, d)
             self.reply(404, {'error': 'not found'})
 
+        def refuse(self, why):
+            self.close_connection = True
+            self.connection.settimeout(5)
+            self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 1 << 20))  # closing on unread data drops the answer
+            self.reply(403, {'error': why})
+
         def do_POST(self):
             # A web page cannot set this header cross-origin without a preflight, which this server never grants.
             if not self.host_ok() or self.headers.get('X-Gbhub') != '1':
-                self.close_connection = True  # the body was not read
-                return self.reply(403, {'error': 'forbidden'})
+                return self.refuse('forbidden')
             if self.remote and self.path not in ('/api/setting', '/api/queue_action', '/api/user_say'):
-                self.close_connection = True
-                return self.reply(403, {'error': 'not from the phone'})
+                return self.refuse('not from the phone')
             n = int(self.headers.get('Content-Length') or 0)
             if n > 1 << 20:
                 return self.reply(413, {'error': 'too large'})
