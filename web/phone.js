@@ -22,15 +22,15 @@ const V={
 function draw(){const s=S.score;$('#p').textContent=s?num(s.points):'–';$('#g').textContent='+'+num(S.gained.points+S.gained.impact);$('#i').textContent=s?num(s.impact):'–';$('#k').textContent=s?s.rank:'–';
  const m=said?[said]:[...(S.settings.submit_enabled?[]:['已暂停上传：提交会留在队列里。']),...Object.entries(S.health).filter(([,h])=>h.err).map(([k])=>k+'出错，详情在“系统”。')];$('#warn').textContent=m.join(' ');
  $('nav').innerHTML=TABS.map(x=>`<button role=tab aria-selected=${x==tab}>${x}</button>`).join('');const x=$('#sx'),foc=x&&x==document.activeElement?[x.selectionStart,x.selectionEnd]:0;if(composing)return;const sl=$('#sf div')?.scrollLeft||0;$('main').innerHTML=V[tab]();if(tab=='聊天'){const l=S.messages.at(-1)?.id||0;$('#sf div').scrollLeft=sl;if(l!=seen)scrollTo(0,1e9);seen=l;if(foc){$('#sx').focus();$('#sx').setSelectionRange(...foc)}}else seen=0}
-async function cmd(n,a){try{const r=await(await fetch('/api/'+n,{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify(a)})).json();if(r.code)say(r.text||'没有成功')}catch(e){say('连不上中心台')}}
+async function cmd(n,a){try{const r=await(await fetch('/api/'+n,{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify(a)})).json();if(r.code)say(r.text||'没有成功')}catch(e){say('连不上 GDHub')}}
 let nt;function say(x){said=x;$('#warn').textContent=x;clearTimeout(nt);nt=setTimeout(()=>{said='';if(S)draw()},6000)}
 document.addEventListener('compositionstart',()=>composing=1);document.addEventListener('compositionend',()=>composing=0);
 document.addEventListener('input',e=>{if(e.target.id=='sx')draft=e.target.value});
-document.addEventListener('submit',async e=>{e.preventDefault();const x=draft.trim();if(!x)return;try{const r=await(await fetch('/api/user_say',{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify({text:x})})).json();if(r.code)say(r.text);else{draft='';const b=$('#sx');if(b)b.value=''}}catch{say('连不上中心台')}});
+document.addEventListener('submit',async e=>{e.preventDefault();const x=draft.trim();if(!x)return;try{const r=await(await fetch('/api/user_say',{method:'POST',headers:{'X-Gbhub':'1'},body:JSON.stringify({text:x})})).json();if(r.code)say(r.text);else{draft='';const b=$('#sx');if(b)b.value=''}}catch{say('连不上 GDHub')}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.at){draft=(draft&&!/\s$/.test(draft)?draft+' ':draft)+'@'+d.at+' ';const x=$('#sx');x.value=draft;x.focus();return}
  if(b.getAttribute('role')=='tab'){tab=b.textContent;scrollTo(0,0);draw()}
  else if(d.a){if(d.a!='cancel'||confirm('取消这条提交？'))cmd('queue_action',{action:d.a,queue_id:+d.i})}
  else if(d.s){const on=!S.settings[d.s];if(d.s!='submit_enabled'||!on||confirm('开启后会用你的账号自动上传队列里的证明。旧提交队列必须已经停掉。确定开启？'))cmd('setting',{key:d.s,value:on?1:0})}});
 (async()=>{for(;;){if(document.hidden){await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}));continue}
- try{const r=await fetch('/api/state?lite=1&since='+(S?S.rev:-1));if(!r.ok)throw 0;S=await r.json();skew=Date.now()/1000-S.now;if(said=='连不上中心台')said='';draw();await new Promise(r=>setTimeout(r,2500))}catch(e){say('连不上中心台');await new Promise(r=>setTimeout(r,3000))}}})();
+ try{const r=await fetch('/api/state?lite=1&since='+(S?S.rev:-1));if(!r.ok)throw 0;S=await r.json();skew=Date.now()/1000-S.now;if(said=='连不上 GDHub')said='';draw();await new Promise(r=>setTimeout(r,2500))}catch(e){say('连不上 GDHub');await new Promise(r=>setTimeout(r,3000))}}})();
 setInterval(()=>document.querySelectorAll('[data-t]').forEach(e=>e.textContent=dur(now()-e.dataset.t)+'前'),1000);

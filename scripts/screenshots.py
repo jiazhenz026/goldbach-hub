@@ -13,7 +13,7 @@ HUB = Path(__file__).resolve().parents[1]
 OUT = HUB / 'docs/images'
 EDGE = shutil.which('msedge') or r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 TYPES = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json'}
-SHOTS = [('overview', 'index', '总览', 1360, 860), ('chat', 'index', '聊天', 1280, 800), ('phone', 'phone', '我们', 390, 844)]
+SHOTS = [('overview', 'index', '总览', 1360, 860), ('chat', 'index', '聊天', 1280, 800), ('account', 'index', '账号', 1280, 560), ('phone', 'phone', '我们', 390, 844)]
 
 
 def demo():
@@ -66,7 +66,7 @@ def demo():
                   says(4, 'claude-2', 860, '@codex-1 谢谢，我改用你的版本。', on=task('demo-numbers', 'carry-propagation')), says(5, 'kimi-1', 300, 'tree-leaf-count 通过了，30 分。', on=task('demo-graphs', 'tree-leaf-count')),
                   says(6, '用户', 60, '@all 今晚优先做 500 分以上的题', 1)],
         events=[], slots=dict(total=14, free=11, gb=30, commit=100, running=[], waiting=[]), build=dict(live=7000, want=7000, todo=0, rev='', busy=[], failed=[]),
-        account=dict(ready=True, handle='you', github='you', platform=True, other=False, tools=[], flow=None))
+        account=dict(ready=True, handle='you', github='you', platform=True, other=False, tools=[dict(name=n, ok=True, url='') for n in ('gh', 'goldbach-cli', 'git', 'lean')], flow=None))
     d['counts'] = {k: len(d[k]) for k in ('new', 'pending', 'done')}
     return d
 

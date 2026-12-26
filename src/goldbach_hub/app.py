@@ -82,7 +82,7 @@ def main():
             if alive():
                 break
             time.sleep(0.25)
-    win = webview.create_window('Goldbach 中心台', URL, width=1280, height=860, min_size=(760, 520))
+    win = webview.create_window('GDHub', URL, width=1280, height=860, min_size=(760, 520))
 
     def closing():
         if not quitting.is_set():
@@ -107,7 +107,7 @@ def main():
 
     def confirm(icon):
         try:  # 1 + 0x20 + 0x10000 + 0x40000: OK/Cancel, question icon, to the front, always on top
-            if ctypes.windll.user32.MessageBoxW(None, '退出后，监视、通知和提交都会停止。确定退出？', '退出中心台', 0x50021) != 1:
+            if ctypes.windll.user32.MessageBoxW(None, '退出后，监视、通知和提交都会停止。确定退出？', '退出 GDHub', 0x50021) != 1:
                 return
         finally:
             asking.release()
@@ -121,8 +121,8 @@ def main():
             pass
         icon.stop()
         win.destroy()
-    icon = pystray.Icon('goldbach-hub', im, 'Goldbach 中心台', pystray.Menu(
-        pystray.MenuItem('打开', show, default=True), pystray.MenuItem('退出中心台', leave)))
+    icon = pystray.Icon('goldbach-hub', im, 'GDHub', pystray.Menu(
+        pystray.MenuItem('打开', show, default=True), pystray.MenuItem('退出 GDHub', leave)))
 
     def toast():
         seen = None
