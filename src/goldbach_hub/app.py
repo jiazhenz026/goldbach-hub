@@ -1,5 +1,5 @@
 """Desktop window and tray icon for the hub. Starts the hub if needed and restarts it after a crash."""
-import ctypes, http.client, json, os, shutil, subprocess, sys, threading, time
+import ctypes, http.client, json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 
 FROZEN = getattr(sys, 'frozen', False)
@@ -30,12 +30,35 @@ def alive():
         return False
 
 
+def find_python():
+    """A real python.exe: the one from the settings, on PATH, or registered by the python.org installer (which leaves PATH alone by default)."""
+    import winreg
+    if CONF.get('python'):
+        return CONF['python']
+    for d in os.environ.get('PATH', '').split(os.pathsep):
+        f = Path(d) / 'python.exe'
+        try:
+            if d and f.stat().st_size:  # the empty file in WindowsApps only opens the store
+                return f
+        except OSError:
+            pass
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(root, r'Software\Python\PythonCore') as k:
+                names = [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+            for n in sorted((n for n in names if re.fullmatch(r'3\.\d+', n)), key=lambda n: -int(n[2:])):
+                with winreg.OpenKey(root, rf'Software\Python\PythonCore\{n}\InstallPath') as k:
+                    f = Path(winreg.QueryValue(k, None)) / 'python.exe'
+                if f.exists():
+                    return f
+        except OSError:
+            pass
+
+
 def start_hub():
     (HUB / 'data').mkdir(exist_ok=True)
     log = open(HUB / 'data' / 'daemon.log', 'a', encoding='utf-8')
-    exe = CONF.get('python') or shutil.which('python') if FROZEN else Path(sys.base_prefix) / 'python.exe'  # standard library only
-    if not exe:
-        raise RuntimeError('找不到 python.exe，请在 hub/config.json 里写明 "python"')
+    exe = find_python() if FROZEN else Path(sys.base_prefix) / 'python.exe'  # standard library only
     env = {k: v for k, v in os.environ.items() if not k.startswith(('_PYI', '_MEI'))}
     if FROZEN:
         ctypes.windll.kernel32.SetDllDirectoryW(None)  # child processes would otherwise load our bundled DLLs
@@ -77,6 +100,10 @@ def main():
             quitting.wait(5)
 
     if not alive():
+        if FROZEN and not find_python():
+            ctypes.windll.user32.MessageBoxW(None, '没有找到 Python。\n\n请先从 python.org 安装 Python 3.11 或更新的版本，安装时勾选“Add python.exe to PATH”，再重新打开 GDHub。',
+                                             'GDHub', 0x50030)
+            return
         hub[0] = start_hub()
         for _ in range(60):
             if alive():
