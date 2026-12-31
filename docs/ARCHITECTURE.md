@@ -301,6 +301,7 @@ GDHub 是**唯一**的提交出口。
 - 编译顺序：agent 点名要的 > 新题和已认领题的依赖 > 刚合并进主干的模块 > 其余开放题的依赖。
 - 某个模块在主干上被改动后，它和所有依赖它的产物都会重编，不混用新旧版本。
 - 同一份源码失败两次就不再试，直到源码变化，或用 `gbhub build --retry`。
+- **自带源码目录的库**：平台 lakefile 里写了 `srcDir` 的 `[[lean_lib]]`（GL(n) 的 `AutomorphicForms.*`、`GaussianModel.*`，GRH 的 `Lib.*`、`Main` 等）按 Lean 导入时的名字收录，只收 globs/roots 认领的文件；编译时带上该库的 `leanOptions`（`-D名=值`）和 `moreLeanArgs`。选项算进产物的版本，改了选项会重编。lakefile 读不出来时照旧按路径命名。
 - **和 helper 合用**：Lean 只在第一个含 `Conjectures` 的目录里找模块，所以 `gbhub check` 会临时建一个目录，用硬链接把题目自己的 helper 和它需要的平台模块放在一起，编完就删。
 
 ### 4.11 数据表
