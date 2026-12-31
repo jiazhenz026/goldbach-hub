@@ -339,6 +339,102 @@ class Build(HubBase):
         self.drain()
         self.assertEqual(self.log, ['A', 'B'])
 
+    LAKE = '''name = "conjectures"
+[[lean_lib]]
+name = "Conjectures"
+globs = ["Conjectures.+"]
+
+[[lean_lib]]
+name = "Gln"
+srcDir = "Migrated/x/gln"
+roots = []
+globs = ["Alpha.Core.+", "Alpha.Top"]
+leanOptions = [{name = "autoImplicit", value = false}, {name = "maxSynthPendingDepth", value = %d}]
+'''
+
+    def lake(self, depth=3, **files):
+        (Path(self.r) / 'lean').mkdir(exist_ok=True)
+        (Path(self.r) / 'lean/lakefile.toml').write_text(self.LAKE % depth, encoding='utf-8')
+        for rel, text in files.items():
+            f = Path(self.r) / 'lean' / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text + '\n', encoding='utf-8')
+        git(self.r, 'add', '.')
+        git(self.r, 'commit', '-qm', 'x')
+
+    def test_src_dir_libraries_get_their_import_names_and_options(self):
+        self.args = {}
+        run = self.compile
+        self.b.run = lambda file, path, args, log, low, stop: (self.args.__setitem__(Path(file).stem, args[4:]), run(file, path, args, log, low, stop))[1]
+        g = 'Migrated/x/gln/'
+        self.lake(**{g + 'Alpha/Core/One.lean': 'import Mathlib', g + 'Alpha/Core/Deep/Two.lean': 'import Alpha.Core.One',
+                     g + 'Alpha/Top.lean': 'import Alpha.Core.Deep.Two', g + 'Alpha/Stray.lean': 'import Mathlib',
+                     'Conjectures/E.lean': 'import Alpha.Top\nimport Conjectures.A'})
+        self.b.sync()
+        self.b.merged = {}
+        self.assertIn('Alpha.Core.Deep.Two', self.b.tree)
+        self.assertNotIn('Alpha.Stray', self.b.tree)  # no glob of the library takes it, so Lean cannot import it
+        self.assertEqual(self.b.ask(['Conjectures.E']), {'Conjectures.E': 'waiting'})
+        self.drain()
+        self.assertEqual(sorted(self.log), ['A', 'E', 'One', 'Top', 'Two'])
+        self.assertTrue(self.log.index('One') < self.log.index('Two') < self.log.index('Top') < self.log.index('E'))
+        opt = ['-DautoImplicit=false', '-DmaxSynthPendingDepth=3']
+        self.assertEqual((self.args['One'], self.args['Top'], self.args['E'], self.args['A']), (opt, opt, [], []))
+        self.assertTrue(self.b.path('Alpha.Core.Deep.Two').exists())
+        self.assertEqual(self.b.ask(['Conjectures.E']), {'Conjectures.E': 'ready'})
+        self.log.clear()
+        self.lake(depth=4)  # new options: the library and what imports it are rebuilt, nothing else
+        self.b.sync()
+        self.b.ask(['Conjectures.E'])
+        self.drain()
+        self.assertEqual(sorted(self.log), ['E', 'One', 'Top', 'Two'])
+        self.assertEqual(self.args['Two'], ['-DautoImplicit=false', '-DmaxSynthPendingDepth=4'])
+
+    def test_a_broken_lakefile_leaves_the_old_names(self):
+        self.lake(**{'lakefile.toml': 'not [ toml', 'Migrated/x/gln/Alpha/Top.lean': 'import Mathlib'})
+        self.b.sync()
+        self.assertIn('Migrated.x.gln.Alpha.Top', self.b.tree)
+        self.assertNotIn('Alpha.Top', self.b.tree)
+        self.assertIn('Conjectures.C', self.b.tree)
+
+
+class Lakefile(unittest.TestCase):
+    def test_options_and_globs_as_lake_reads_them(self):
+        libs = build.lake_libs('''
+[[lean_lib]]
+name = "ResearchSupport"
+
+[[lean_lib]]
+name = "GRH"
+srcDir = "Migrated/l/src"
+globs = ["Lib.+", "New.*", "Main"]
+roots = ["Main", "Statements"]
+moreLeanArgs = ["--tstack=400000"]
+
+[lean_lib.leanOptions]
+autoImplicit = false
+pp.unicode.fun = true
+maxHeartbeats = 4000000
+''')
+        rs, grh = libs
+        self.assertEqual((rs.src, grh.src), ('', 'Migrated/l/src'))
+        self.assertTrue(rs.owns('ResearchSupport.GRHSource') and not rs.owns('ResearchSupportX'))
+        self.assertEqual([grh.owns(m) for m in ('Lib', 'Lib.A.B', 'New', 'New.A', 'Main', 'Main.X', 'Statements.Y', 'Other')],
+                         [False, True, True, True, True, True, True, False])
+        self.assertEqual(grh.args, ['-DautoImplicit=false', '-Dpp.unicode.fun=true', '-DmaxHeartbeats=4000000', '--tstack=400000'])
+
+    def test_platform_lakefile(self):
+        """The real lakefile, when this computer has the platform repository."""
+        try:
+            libs = build.lake_libs(build.Repo().git('show', 'origin/main:lean/lakefile.toml'))
+        except Exception as e:
+            self.skipTest(f'no platform repository: {e}')
+        gln = [x for x in libs if x.src == 'Migrated/constantterm/gln']
+        if not gln:
+            self.skipTest('the platform no longer has the GL(n) libraries')
+        self.assertTrue(any(x.owns('AutomorphicForms.GeneralLinear.Background.X') for x in gln))
+        self.assertTrue(all('-DautoImplicit=false' in x.args for x in gln))
+
 
 class Limits(unittest.TestCase):
     """The real runner, with Python standing in for the compiler."""

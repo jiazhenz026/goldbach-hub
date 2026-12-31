@@ -159,6 +159,42 @@ class Cold(Exception):
 LOCAL = dict(os.environ, GIT_NO_LAZY_FETCH='1')
 
 
+def lean_args(opts):
+    """Compiler arguments for a library's `leanOptions`, written the way Lake passes them (-Dname=value)."""
+    if isinstance(opts, dict):  # [lean_lib.leanOptions] table; dotted keys such as pp.unicode.fun arrive nested
+        def flat(d, pre=''):
+            for k, v in d.items():
+                yield from flat(v, f'{pre}{k}.') if isinstance(v, dict) else [(pre + k, v)]
+        items = list(flat(opts))
+    else:  # leanOptions = [{name = ..., value = ...}]
+        items = [(o['name'], o['value']) for o in opts or []]
+    return [f"-D{k}={str(v).lower() if isinstance(v, bool) else v}" for k, v in items]
+
+
+class Lib:
+    """One [[lean_lib]] of the platform lakefile: its source folder, the modules it owns and how Lake compiles them."""
+    def __init__(self, c):
+        self.name = c.get('name', '')
+        self.src = (c.get('srcDir') or '.').replace('\\', '/').strip('/')
+        self.src = '' if self.src in ('', '.') else self.src.removeprefix('./')
+        self.roots = list(c.get('roots', [self.name]))
+        self.globs = list(c.get('globs', self.roots))
+        self.args = lean_args(c.get('leanOptions')) + [str(a) for a in c.get('moreLeanArgs', [])]
+
+    def owns(self, mod):
+        """Lake's isLocalModule: under one of the roots, or matched by a glob (X.+ submodules, X.* X and submodules)."""
+        def match(g):
+            if g.endswith(('.+', '.*')):
+                return mod.startswith(g[:-1]) or (g[-1] == '*' and mod == g[:-2])
+            return mod == g
+        return any(mod == r or mod.startswith(r + '.') for r in self.roots) or any(match(g) for g in self.globs)
+
+
+def lake_libs(text):
+    import tomllib
+    return [Lib(c) for c in tomllib.loads(text).get('lean_lib', [])]
+
+
 class Repo:
     """Reads modules straight from git objects of origin/main; no working tree of our own."""
     def __init__(self, path=ROOT / 'goldbach-work'):
@@ -201,12 +237,45 @@ class Repo:
 
     def tree(self, rev):
         """module name -> blob id"""
-        out = {}
+        return self.layout(rev)[0]
+
+    def layout(self, rev):
+        """(module name -> blob id, module name -> extra compiler arguments).
+
+        Every file under lean/ is named by its path, as before. Libraries with their own srcDir in the lakefile (the
+        GL(n) and GRH libraries) add their files under the names Lean imports them by, and modules of a library with
+        leanOptions or moreLeanArgs are compiled with those.
+        """
+        files = {}
         for l in self.git('ls-tree', '-r', rev, 'lean/').splitlines():
             meta, path = l.split('\t', 1)
             if path.endswith('.lean'):
-                out[path[5:-5].replace('/', '.')] = meta.split()[2]
-        return out
+                files[path[5:-5]] = meta.split()[2]
+        out = {p.replace('/', '.'): s for p, s in files.items()}
+        try:
+            libs = lake_libs(self.git('show', f'{rev}:lean/lakefile.toml'))
+        except (RuntimeError, ValueError, KeyError, TypeError):
+            libs = []
+        owner = lambda m: next((x for x in libs if x.owns(m)), None)  # noqa: E731  Lake takes the first library that claims a name
+        opts = {}
+        for m in out:
+            o = owner(m)
+            if o and not o.src and o.args:
+                opts[m] = o.args
+        for lib in libs:
+            if not lib.src:
+                continue
+            pre = lib.src + '/'
+            for p, s in files.items():
+                if p.startswith(pre):
+                    m = p[len(pre):].replace('/', '.')
+                    if owner(m) is lib:
+                        out[m] = s
+                        if lib.args:
+                            opts[m] = lib.args
+                        else:
+                            opts.pop(m, None)
+        return out, opts
 
     def blob(self, sha):
         with self.lock:
@@ -263,7 +332,7 @@ class Builder:
         self.base, self.legacy = Path(base), {Path(p): Path(s) for p, s in legacy.items()}
         self.lock = threading.RLock()
         self.cv = threading.Condition(self.lock)
-        self.tree, self.rev, self.ctime = {}, None, {}
+        self.tree, self.rev, self.ctime, self.opts = {}, None, {}, {}
         self._keys, self._fresh, self._base = {}, {}, {}
         self.busy, self.asked, self.order, self.merged = {}, {}, [], {}
         self.dirty, self.planned, self.known, self._imps = True, 0, frozenset(), {}
@@ -374,7 +443,8 @@ class Builder:
         if mod not in self._keys:
             for m in self.closure([mod]):
                 if m not in self._keys:
-                    self._keys[m] = sha256('|'.join([self.tree[m]] + [d + self._keys.get(d, '') for d in self.deps(m)]).encode()).hexdigest()[:20]
+                    own = [' '.join(self.opts[m])] if m in self.opts else []  # a library's options are part of what it builds
+                    self._keys[m] = sha256('|'.join([self.tree[m]] + own + [d + self._keys.get(d, '') for d in self.deps(m)]).encode()).hexdigest()[:20]
         return self._keys.get(mod)
 
     def valid(self, mod):
@@ -403,7 +473,7 @@ class Builder:
         if rev == self.rev:
             self.hub.ok('主干')
             return
-        tree, ctime = self.repo.tree(rev), self.repo.times(rev)
+        (tree, opts), ctime = self.repo.layout(rev), self.repo.times(rev)
         self.warm(tree, [m for m, r in list(self.mods.items()) if r['state'] == 'ok'])
         with self.cv:
             if self.tree:
@@ -415,7 +485,7 @@ class Builder:
                 # In a shallow clone every older file carries the time of the oldest commit.
                 cut = max(self.hub.clock() - 86400, min(ctime.values(), default=0))
                 self.merged = {m: t for m, t in ctime.items() if t > cut and m in tree}
-            self.tree, self.rev, self.ctime = tree, rev, ctime
+            self.tree, self.rev, self.ctime, self.opts = tree, rev, ctime, opts
             self._keys, self._fresh = {}, {}
             for m, r in list(self.mods.items()):
                 if r['state'] == 'ok' and (not self.ours(m) or r['key'] != self.key(m)):
@@ -590,7 +660,7 @@ class Builder:
                 key = self.key(mod)
                 if self.adopt(mod):
                     return 'adopted'
-                sha = self.tree[mod]
+                sha, extra = self.tree[mod], self.opts.get(mod, [])
             try:
                 text = self.repo.blob(sha)
             except Cold:
@@ -608,7 +678,7 @@ class Builder:
             t0 = time.time()
             o, i = self.tmp / f'{mod}.olean', self.tmp / f'{mod}.ilean'
             rc, out, why = self.run(str(f).replace('\\', '/'), [str(self.live_dir).replace('\\', '/')],
-                                    ['-o', str(o).replace('\\', '/'), '-i', str(i).replace('\\', '/')],
+                                    ['-o', str(o).replace('\\', '/'), '-i', str(i).replace('\\', '/'), *extra],
                                     log=str(self.tmp / f'{mod}.log'), low=kind == 'prebuild', stop=stop)
             secs = time.time() - t0
             if why == 'stopped':
