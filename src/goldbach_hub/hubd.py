@@ -421,6 +421,10 @@ class Commands:
         return 0, '', None
 
     def chat(self, a):
+        if a.get('session'):  # what this session has not received yet; it will not be delivered again
+            tid = self.h.get_task(a['task'])['id'] if a.get('task') else None
+            ev = self.h.receive(self.h.session(a['session'])['name'], chat=True, task=tid)
+            return 0, '\n'.join((time.strftime('%m-%d %H:%M ', time.localtime(e['ts'])) if e.get('ts') else '') + e['text'] for e in ev) or '没有未读消息', None
         rows = self.h.messages(a.get('task'), max(1, min(int(a.get('limit') or 30), 200)))
         return 0, '\n'.join(f"{time.strftime('%m-%d %H:%M', time.localtime(m['ts']))} " + (f"{m['task_id']} " if m['task_id'] else '')
                             + ('用户' if m['user'] else f"agent {m['who']}") + '：' + m['text'].replace('\n', '\n    ') for m in rows) or '还没有消息', None
