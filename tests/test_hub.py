@@ -259,6 +259,27 @@ class Loops(Base):
         self.assertEqual(len(n), 2)
         run.pool.shutdown()
 
+    def test_loop_survives_when_reporting_the_error_fails_too(self):
+        run, n, asked = hubd.Runner(self.hub), [], []
+        wait = run.stop.wait
+        run.stop.wait = lambda s: wait(min(s, 0.02))
+        (self.hub.data / 'hub.log').mkdir()  # the log cannot be written
+        def fn():  # noqa: E306
+            n.append(1)
+            if len(n) == 3:
+                run.stop.set()
+            raise sqlite3.OperationalError('disk I/O error')
+        def every():  # noqa: E306
+            asked.append(1)
+            if len(asked) == 1:
+                raise sqlite3.OperationalError('disk I/O error')  # reading the setting failed as well
+            return -100
+        t = threading.Thread(target=run.loop, args=('认领核对', fn, every), daemon=True)
+        t.start()
+        t.join(8)
+        self.assertEqual(len(n), 3)
+        run.pool.shutdown()
+
     def test_stuck_platform_command_is_ended_with_its_children(self):
         gw = core.Gateway()
         gw.exe, gw.work = sys.executable, self.tmp.name
