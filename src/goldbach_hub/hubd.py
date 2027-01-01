@@ -31,10 +31,23 @@ class Runner:
         self.log_lock = threading.Lock()
 
     def log(self, msg):
-        with self.log_lock, open(self.hub.data / 'hub.log', 'a', encoding='utf-8') as f:
-            f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
+        try:
+            with self.log_lock, open(self.hub.data / 'hub.log', 'a', encoding='utf-8') as f:
+                f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
+        except (OSError, MemoryError):
+            pass  # most callers are reporting an error already; a full disk or memory must not end their thread
 
     def loop(self, name, fn, interval):
+        """Keeps one job going for as long as the hub runs, whatever goes wrong around it."""
+        while not self.stop.is_set():
+            try:
+                self._loop(name, fn, interval)
+            except Exception as e:
+                self.hub.ok(name, e)
+                self.log(f'{name}: loop restarted after {e!r}')
+                self.stop.wait(5)
+
+    def _loop(self, name, fn, interval):
         """interval: seconds, or a function returning them (re-read every second so changes apply at once)."""
         get = interval if callable(interval) else (lambda: interval)
         fails = 0
